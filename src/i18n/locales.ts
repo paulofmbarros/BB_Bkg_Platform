@@ -544,8 +544,21 @@ const portuguese: Record<string, string> = {
   "booked service value": "valor de serviços marcados",
   "Recovered value counts only attributed appointments that were completed.":
     "O valor recuperado conta apenas marcações atribuídas que foram concluídas.",
-  "Noma does not send messages. Matches require recorded email consent and use only the requested service, date window and optional team preference.":
-    "A Noma não envia mensagens. As correspondências exigem consentimento de email registado e utilizam apenas o serviço, o intervalo de datas e a preferência opcional de profissional.",
+  "Select a time to see up to three customers with email consent and no upcoming booking. Points reflect waitlist requests and visit patterns, not booking probability. Open a profile to review contact details. Noma does not send messages.":
+    "Selecione uma hora para ver até três clientes com consentimento de email e sem marcações futuras. Os pontos refletem pedidos e hábitos de visita, não a probabilidade de reserva. Abra o perfil para consultar os contactos. A Noma não envia mensagens.",
+  Recommendations: "Recomendações",
+  "No eligible customers for this time.":
+    "Sem clientes elegíveis para esta hora.",
+  "Waitlist request +50": "Pedido em lista de espera +50",
+  "Requested barber +5": "Profissional solicitado +5",
+  "Due or overdue +20": "Visita prevista ou em atraso +20",
+  "Due soon +10": "Visita prevista em breve +10",
+  "Usual service +10": "Serviço habitual +10",
+  "Usual barber +5": "Profissional habitual +5",
+  "Usual weekday +5": "Dia da semana habitual +5",
+  "Usual time of day +5": "Horário habitual +5",
+  "Cancelled slots for this service and date":
+    "Cancelamentos para este serviço e data",
   "Cancellation matches": "Correspondências de cancelamentos",
   "RELEASED TIME": "HORÁRIO LIBERTADO",
   "current service value": "valor atual do serviço",

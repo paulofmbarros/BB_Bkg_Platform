@@ -1,3 +1,4 @@
+import { addDays } from "../../src/modules/bookings/types";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 test("owner screens and customer page meet automated WCAG AA checks", async ({
@@ -20,6 +21,30 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
     await page
       .locator(path.startsWith("/preview") ? ".shop-page" : ".main-content")
       .waitFor();
+    if (path.endsWith("/revenue-recovery")) {
+      const capacity = page.getByRole("region", { name: "Empty slots" });
+      const date = capacity.getByLabel("Date");
+      const firstDay = await date.inputValue();
+      for (let offset = 0; offset < 7; offset++) {
+        await expect(
+          capacity.getByText(
+            /potential service value|No empty slots for this service and date/,
+          ),
+        ).toBeVisible();
+        if (await capacity.locator(".customer-matches").count()) break;
+        const day = addDays(firstDay, offset + 1);
+        await date.fill(day);
+        await capacity
+          .getByRole("button", { name: "Check availability" })
+          .click();
+        await expect(page).toHaveURL(new RegExp("day=" + day));
+      }
+      const match = capacity.locator(".customer-matches").first();
+      await match.locator("summary").click();
+      await expect(
+        match.getByText(/No eligible customers|\/100/).first(),
+      ).toBeVisible();
+    }
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();

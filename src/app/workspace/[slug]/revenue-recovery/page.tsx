@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import {
   CalendarCheck,
@@ -31,9 +32,61 @@ export default async function RevenueRecovery({
 }) {
   const { slug } = await params;
   const result = await getRevenueRecovery(slug, await searchParams);
-  const { today, lastDay, day, service, slots } = result.capacity;
+  const { today, lastDay, day, service, slots, released } = result.capacity;
   const locale = localeOrEnglish(result.tenant.workspace_locale);
   const t = translator(locale);
+
+  function recommendations(slot: (typeof released)[number]) {
+    return (
+      <details className="customer-matches">
+        <summary>
+          <time dateTime={slot.starts_at}>
+            {slotLabel(slot.starts_at, locale)}
+          </time>{" "}
+          –{" "}
+          <time dateTime={slot.ends_at}>{slotLabel(slot.ends_at, locale)}</time>
+          <span>
+            {t("Recommendations")} ({slot.matches.length})
+          </span>
+        </summary>
+        {!slot.matches.length ? (
+          <p>{t("No eligible customers for this time.")}</p>
+        ) : (
+          <ol>
+            {slot.matches.map((match) => {
+              const reasons = [
+                match.requested && t("Waitlist request +50"),
+                match.preferred && t("Requested barber +5"),
+                match.due
+                  ? t("Due or overdue +20")
+                  : match.near_due && t("Due soon +10"),
+                match.usual_service && t("Usual service +10"),
+                match.usual_staff && t("Usual barber +5"),
+                match.usual_day && t("Usual weekday +5"),
+                match.usual_time && t("Usual time of day +5"),
+              ].filter(Boolean);
+              return (
+                <li key={match.id}>
+                  <Link href={`/workspace/${slug}/customers/${match.id}`}>
+                    {match.display_name}
+                  </Link>{" "}
+                  · <strong>{match.score}/100</strong>
+                  <p>{reasons.join(" · ")}</p>
+                  {match.cadence !== null && (
+                    <p>
+                      {locale === "pt"
+                        ? `Intervalo habitual de ${match.cadence} dias. Na data escolhida terão passado ${match.elapsed} dias desde a última visita.`
+                        : `Usually visits every ${match.cadence} days. At this slot, ${match.elapsed} days since the last visit.`}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </details>
+    );
+  }
 
   return (
     <>
@@ -97,7 +150,7 @@ export default async function RevenueRecovery({
 
       <p className="field-help opportunity-guidance">
         {t(
-          "Noma does not send messages. Matches require recorded email consent and use only the requested service, date window and optional team preference.",
+          "Select a time to see up to three customers with email consent and no upcoming booking. Points reflect waitlist requests and visit patterns, not booking probability. Open a profile to review contact details. Noma does not send messages.",
         )}
       </p>
 
@@ -165,20 +218,31 @@ export default async function RevenueRecovery({
                       </summary>
                       <ul>
                         {times.map((slot) => (
-                          <li key={slot.starts_at}>
-                            <time dateTime={slot.starts_at}>
-                              {slotLabel(slot.starts_at, locale)}
-                            </time>{" "}
-                            –{" "}
-                            <time dateTime={slot.ends_at}>
-                              {slotLabel(slot.ends_at, locale)}
-                            </time>
-                          </li>
+                          <li key={slot.starts_at}>{recommendations(slot)}</li>
                         ))}
                       </ul>
                     </details>
                   ) : null;
                 })}
+              </>
+            )}
+            {released.length > 0 && (
+              <>
+                <h3>{t("Cancelled slots for this service and date")}</h3>
+                <ul>
+                  {released.map((slot) => (
+                    <li key={slot.staff_id + slot.starts_at}>
+                      <strong>
+                        {
+                          result.staff.find(
+                            (member) => member.id === slot.staff_id,
+                          )?.display_name
+                        }
+                      </strong>
+                      {recommendations(slot)}
+                    </li>
+                  ))}
+                </ul>
               </>
             )}
           </>

@@ -10,6 +10,22 @@ The scan uses the booking engine for opening hours, staff schedules, breaks, exc
 
 Three available €28 haircuts represent €84 in potential service value. This assumes every slot fills at list price. Different services can use the same time, so never add separate scans together. The estimate does not affect attributed bookings or recovered value.
 
+## Customer recommendations
+
+Expand an empty or cancelled time in the selected service and day to see up to three recommendations. Select a name to review the customer profile. The cancellation action queue below the scan still lists explicit waitlist requests across dates. Its counts and attribution exclude history-only suggestions.
+
+The scan checks live availability, current email consent with a recorded opt-in, retained customer status and upcoming bookings. It skips records needing review, including possible duplicates and unresolved visits, and anyone who cancelled at the same time. An unexpired request for this service restricts matching to the requested dates and staff. Multiple qualifying requests count once. Without a request, a customer needs a completed visit for the service and a typical interval that makes them due or nearly due by the slot date.
+
+| Signal                                                      |   Points |
+| ----------------------------------------------------------- | -------: |
+| Matching waitlist request                                   |       50 |
+| Explicitly requested this barber                            |        5 |
+| Due by the selected date, or due soon                       | 20 or 10 |
+| Majority of completed visits used this service              |       10 |
+| Usual barber, weekday and four-hour period for this service |   5 each |
+
+The interval is the median gap between distinct completed visit days across services. The existing rebooking lead time is 20% of that interval rounded to whole days, bounded to 2–7 days. Each usual preference requires a strict majority. Time periods begin at midnight, 04:00, 08:00 and so on in Lisbon. Equal scores sort by customer ID. Points indicate priority, never a probability or a revenue forecast. Recommendations are recalculated on a fresh scan and do not send messages or reserve slots.
+
 ## Waitlist and matching
 
 A waitlist request uses an existing retained customer profile, one active service, a date window within the next 90 days and an optional preferred team member. The customer must have current marketing consent backed by a recorded consent event. Withdrawing consent immediately removes the request from the match queue even though its audit history remains.
@@ -35,7 +51,7 @@ Cancelled or no-show recovery bookings do not count as completed recovered value
 
 Waitlist rows, recovery actions, opportunities and summary reporting are manager-only and tenant-scoped through RLS and authorized database transactions. Staff, other tenants, anonymous callers and platform support mode cannot read or mutate the workflow. All waitlist and recovery evidence changes are audited.
 
-Contact and booking attribution cover cancellations only. Noma does not yet rank multiple candidates, send notifications, accept a customer booking directly from a message, capture fine-grained weekday/time preferences or prove incremental lift. The manager chooses whom to contact when several customers match one released time; after the first booking, all other matches for that interval disappear.
+Contact and booking attribution cover cancellations only. Noma does not yet send notifications, accept a customer booking directly from a message, capture fine-grained weekday/time preferences or prove incremental lift. The manager chooses whom to contact when several customers match one released time; after the first booking, all other matches for that interval disappear.
 
 Before a live pilot, connect transactional email with delivery and unsubscribe handling, review the meaning of marketing consent for waitlist notifications, add trusted-edge abuse controls, and define an experiment or counterfactual for claims that revenue was truly recovered.
 

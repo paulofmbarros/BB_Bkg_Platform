@@ -1843,6 +1843,10 @@ export type Database = {
         Returns: string
       }
       revenue_protection_summary: { Args: { p_tenant: string }; Returns: Json }
+      recovery_matches: {
+        Args: { p_day: string; p_service: string; p_tenant: string }
+        Returns: Json
+      }
       revenue_recovery_summary: { Args: { p_tenant: string }; Returns: Json }
       save_branding: {
         Args: {

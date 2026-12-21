@@ -4509,3 +4509,23 @@ textarea {
   border-radius: 8px;
   font-size: 13px;
 }
+.empty-capacity ul > li {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.customer-matches summary span {
+  display: block;
+  color: var(--green);
+}
+.customer-matches ol {
+  padding-left: 18px;
+}
+.customer-matches a {
+  text-decoration: underline;
+  font-weight: 700;
+}
+.customer-matches p {
+  margin: 6px 0;
+  color: var(--muted);
+}

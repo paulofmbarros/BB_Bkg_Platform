@@ -4,7 +4,11 @@ import { z } from "zod";
 import { addDays, shopDate, slotSchema } from "@/modules/bookings/types";
 import { notFound } from "next/navigation";
 import { requireTenant } from "@/modules/tenancy/context";
-import { recoveryOpportunitySchema, recoverySummarySchema } from "./model";
+import {
+  customerMatchSchema,
+  recoveryOpportunitySchema,
+  recoverySummarySchema,
+} from "./model";
 
 export async function getRevenueRecovery(
   slug: string,
@@ -88,20 +92,31 @@ export async function getRevenueRecovery(
     services.data!.find((item) => item.id === filters.service) ??
     services.data![0];
   const scan = service
-    ? await context.db.rpc("empty_slots", {
+    ? await context.db.rpc("recovery_matches", {
         p_tenant: context.tenant.id,
         p_service: service.id,
         p_day: day,
       })
     : null;
   const slots = slotSchema
-    .extend({ staff_id: z.uuid() })
+    .extend({
+      staff_id: z.uuid(),
+      released: z.boolean(),
+      matches: customerMatchSchema.array(),
+    })
     .array()
     .safeParse(scan?.data);
 
   return {
     ...context,
-    capacity: { today, lastDay, day, service, slots: slots.data },
+    capacity: {
+      today,
+      lastDay,
+      day,
+      service,
+      slots: slots.data?.filter((slot) => !slot.released),
+      released: slots.data?.filter((slot) => slot.released) ?? [],
+    },
     opportunities: opportunities.data!.map((row) =>
       recoveryOpportunitySchema.parse(row),
     ),
