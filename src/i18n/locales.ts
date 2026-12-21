@@ -528,6 +528,16 @@ const portuguese: Record<string, string> = {
     "Associe marcações canceladas a pedidos consentidos de clientes, com evidência desde o contacto até ao resultado.",
   "Add waitlist request": "Adicionar pedido à lista de espera",
   "Add a customer to the waitlist": "Adicionar cliente à lista de espera",
+  "Empty slots": "Vagas livres",
+  "Check availability": "Verificar disponibilidade",
+  "One possible schedule, including cleanup time. Cancelled slots are excluded. Potential value assumes every slot fills at the current price.":
+    "Uma agenda possível, com tempo de limpeza incluído. Exclui cancelamentos. O valor potencial pressupõe a ocupação de todas as vagas ao preço atual.",
+  "Could not check availability. Please try again.":
+    "Não foi possível verificar a disponibilidade. Tente novamente.",
+  "No empty slots for this service and date.":
+    "Sem vagas livres para este serviço e data.",
+  "Add an active service to check availability.":
+    "Adicione um serviço ativo para verificar a disponibilidade.",
   "Open cancelled slots": "Vagas de cancelamento abertas",
   "Customer matches": "Clientes correspondentes",
   "Recovery contacts": "Contactos de recuperação",

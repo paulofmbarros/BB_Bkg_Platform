@@ -2,6 +2,14 @@
 
 Owners and managers can keep a consent-aware waitlist, see which future cancellations match those requests, record an external customer contact and book an accepted offer into the exact released time. The workflow provides attributable evidence for pilot evaluation; it does not prove that the capacity would otherwise have remained empty.
 
+## Empty slots
+
+Open Revenue recovery, choose a service and date, then select **Check availability**. The first view uses tomorrow in Lisbon and the first active service by name. Managers can scan today through 90 days ahead. Each scan shows one possible schedule per eligible team member. It does not reserve appointments or contact customers.
+
+The scan uses the booking engine for opening hours, staff schedules, breaks, exceptions, advance notice, existing appointments and cleanup buffers. It also excludes any overlap with a cancelled appointment and its buffer, even without a waitlist match. For each person it takes the earliest finishing option, then the next option starting at or after cleanup ends. The displayed end time is the service end.
+
+Three available €28 haircuts represent €84 in potential service value. This assumes every slot fills at list price. Different services can use the same time, so never add separate scans together. The estimate does not affect attributed bookings or recovered value.
+
 ## Waitlist and matching
 
 A waitlist request uses an existing retained customer profile, one active service, a date window within the next 90 days and an optional preferred team member. The customer must have current marketing consent backed by a recorded consent event. Withdrawing consent immediately removes the request from the match queue even though its audit history remains.
@@ -27,7 +35,7 @@ Cancelled or no-show recovery bookings do not count as completed recovered value
 
 Waitlist rows, recovery actions, opportunities and summary reporting are manager-only and tenant-scoped through RLS and authorized database transactions. Staff, other tenants, anonymous callers and platform support mode cannot read or mutate the workflow. All waitlist and recovery evidence changes are audited.
 
-This increment covers cancellations only. It does not yet detect never-booked empty capacity, rank multiple candidates, send notifications, accept a customer booking directly from a message, capture fine-grained weekday/time preferences or prove incremental lift. The manager chooses whom to contact when several customers match one released time; after the first booking, all other matches for that interval disappear.
+Contact and booking attribution cover cancellations only. Noma does not yet rank multiple candidates, send notifications, accept a customer booking directly from a message, capture fine-grained weekday/time preferences or prove incremental lift. The manager chooses whom to contact when several customers match one released time; after the first booking, all other matches for that interval disappear.
 
 Before a live pilot, connect transactional email with delivery and unsubscribe handling, review the meaning of marketing consent for waitlist notifications, add trusted-edge abuse controls, and define an experiment or counterfactual for claims that revenue was truly recovered.
 

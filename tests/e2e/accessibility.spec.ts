@@ -33,6 +33,22 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
       })),
       path,
     ).toEqual([]);
+    if (path.endsWith("/revenue-recovery")) {
+      const capacity = page.getByRole("region", { name: "Empty slots" });
+      const date = capacity.getByLabel("Date");
+      const lastDay = await date.getAttribute("max");
+      await date.fill(lastDay!);
+      await capacity
+        .getByRole("button", { name: "Check availability" })
+        .click();
+      await expect(page).toHaveURL(new RegExp("day=" + lastDay));
+      await expect(date).toHaveValue(lastDay!);
+      await expect(
+        capacity.getByText(
+          /potential service value|No empty slots for this service and date/,
+        ),
+      ).toBeVisible();
+    }
     if (path === "/workspace/porto-gentlemen") {
       await expect(
         page.getByRole("heading", {

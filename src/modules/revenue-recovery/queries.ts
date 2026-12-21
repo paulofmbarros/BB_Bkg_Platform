@@ -1,10 +1,15 @@
 import "server-only";
 
+import { z } from "zod";
+import { addDays, shopDate, slotSchema } from "@/modules/bookings/types";
 import { notFound } from "next/navigation";
 import { requireTenant } from "@/modules/tenancy/context";
 import { recoveryOpportunitySchema, recoverySummarySchema } from "./model";
 
-export async function getRevenueRecovery(slug: string) {
+export async function getRevenueRecovery(
+  slug: string,
+  filters: { day?: string | string[]; service?: string | string[] } = {},
+) {
   const context = await requireTenant(slug);
   if (context.supportMode || context.role === "staff") notFound();
 
@@ -72,8 +77,31 @@ export async function getRevenueRecovery(slug: string) {
       throw new Error("Could not load revenue recovery. Please try again.");
   }
 
+  const today = shopDate();
+  const lastDay = addDays(today, 90);
+  const requested = z.iso.date().safeParse(filters.day).data;
+  const day =
+    requested && requested >= today && requested <= lastDay
+      ? requested
+      : addDays(today, 1);
+  const service =
+    services.data!.find((item) => item.id === filters.service) ??
+    services.data![0];
+  const scan = service
+    ? await context.db.rpc("empty_slots", {
+        p_tenant: context.tenant.id,
+        p_service: service.id,
+        p_day: day,
+      })
+    : null;
+  const slots = slotSchema
+    .extend({ staff_id: z.uuid() })
+    .array()
+    .safeParse(scan?.data);
+
   return {
     ...context,
+    capacity: { today, lastDay, day, service, slots: slots.data },
     opportunities: opportunities.data!.map((row) =>
       recoveryOpportunitySchema.parse(row),
     ),

@@ -1654,6 +1654,10 @@ export type Database = {
       }
     }
     Functions: {
+      empty_slots: {
+        Args: { p_day: string; p_service: string; p_tenant: string }
+        Returns: Json
+      }
       accept_platform_invitation: { Args: { p_id: string }; Returns: string }
       book_waitlist_recovery: {
         Args: { p_action: string; p_request: string; p_tenant: string }
