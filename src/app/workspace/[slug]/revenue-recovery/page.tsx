@@ -1,3 +1,5 @@
+import { RecoveryDashboard } from "@/components/recovery-dashboard";
+import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import {
   CalendarCheck,
@@ -10,11 +12,13 @@ import {
 import { Modal } from "@/components/ui";
 import {
   CloseWaitlistForm,
+  RecoveryEmailForm,
   RecoveryBookingForm,
   RecoveryContactForm,
   WaitlistForm,
 } from "@/components/revenue-recovery";
 import { appointmentDate, slotLabel } from "@/modules/bookings/types";
+import { emailConfig, offerMessage } from "@/modules/revenue-recovery/email";
 import { getRevenueRecovery } from "@/modules/revenue-recovery/queries";
 import { money } from "@/lib/format";
 import { localeOrEnglish, translator } from "@/i18n/locales";
@@ -24,6 +28,7 @@ export default async function RevenueRecovery({
   searchParams,
 }: {
   searchParams: Promise<{
+    month?: string | string[];
     day?: string | string[];
     service?: string | string[];
   }>;
@@ -31,9 +36,95 @@ export default async function RevenueRecovery({
 }) {
   const { slug } = await params;
   const result = await getRevenueRecovery(slug, await searchParams);
-  const { today, lastDay, day, service, slots } = result.capacity;
+  const { today, lastDay, day, service, slots, released } = result.capacity;
   const locale = localeOrEnglish(result.tenant.workspace_locale);
   const t = translator(locale);
+
+  const emailEnabled = !!emailConfig(slug, result.tenant.is_demo);
+  const statuses = {
+    accepted: t("Accepted by provider"),
+    failed: t("Rejected by provider"),
+    pending: t("Pending confirmation"),
+    unknown: t("Check provider status"),
+  };
+  function recommendations(slot: (typeof released)[number]) {
+    const member = result.staff.find((item) => item.id === slot.staff_id);
+    return (
+      <details className="customer-matches">
+        <summary>
+          <time dateTime={slot.starts_at}>
+            {slotLabel(slot.starts_at, locale)}
+          </time>{" "}
+          –{" "}
+          <time dateTime={slot.ends_at}>{slotLabel(slot.ends_at, locale)}</time>
+          <span>
+            {t("Recommendations")} ({slot.matches.length})
+          </span>
+        </summary>
+        {!slot.matches.length ? (
+          <p>{t("No eligible customers for this time.")}</p>
+        ) : (
+          <ol>
+            {slot.matches.map((match) => {
+              const reasons = [
+                match.requested && t("Waitlist request +50"),
+                match.preferred && t("Requested barber +5"),
+                match.due
+                  ? t("Due or overdue +20")
+                  : match.near_due && t("Due soon +10"),
+                match.usual_service && t("Usual service +10"),
+                match.usual_staff && t("Usual barber +5"),
+                match.usual_day && t("Usual weekday +5"),
+                match.usual_time && t("Usual time of day +5"),
+              ].filter(Boolean);
+              return (
+                <li key={match.id}>
+                  <Link href={`/workspace/${slug}/customers/${match.id}`}>
+                    {match.display_name}
+                  </Link>{" "}
+                  · <strong>{match.score}/100</strong>
+                  <p>{reasons.join(" · ")}</p>
+                  {match.cadence !== null && (
+                    <p>
+                      {locale === "pt"
+                        ? `Intervalo habitual de ${match.cadence} dias. Na data escolhida terão passado ${match.elapsed} dias desde a última visita.`
+                        : `Usually visits every ${match.cadence} days. At this slot, ${match.elapsed} days since the last visit.`}
+                    </p>
+                  )}
+                  {member && service && (
+                    <Modal
+                      label={t("Preview email")}
+                      title={
+                        t("Offer appointment to") + " " + match.display_name
+                      }
+                    >
+                      <RecoveryEmailForm
+                        slug={slug}
+                        enabled={emailEnabled}
+                        slot={{
+                          customer: match.id,
+                          staff: member.id,
+                          service: service.id,
+                          start: slot.starts_at,
+                        }}
+                        message={offerMessage(
+                          result.tenant.name,
+                          service.name,
+                          member.display_name,
+                          slot.starts_at,
+                          localeOrEnglish(result.tenant.public_locale),
+                        )}
+                      />
+                    </Modal>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </details>
+    );
+  }
 
   return (
     <>
@@ -62,6 +153,17 @@ export default async function RevenueRecovery({
         </Modal>
       </div>
 
+      <RecoveryDashboard
+        data={result.dashboard}
+        locale={locale}
+        day={day}
+        service={service?.id}
+      />
+      <h2 className="recovery-ledger-title">
+        {locale === "pt"
+          ? "Cancelamentos · vagas atuais e histórico total"
+          : "Cancellations · current openings and all-time activity"}
+      </h2>
       <section className="panel opportunity-summary" aria-label={t("Summary")}>
         <div>
           <CalendarClock size={20} />
@@ -82,22 +184,12 @@ export default async function RevenueRecovery({
           <CalendarCheck size={20} />
           <span>{t("Appointments attributed")}</span>
           <strong>{result.summary.bookings_attributed}</strong>
-          <small>
-            {money(result.summary.booked_service_value_minor, locale)}{" "}
-            {t("booked service value")}
-          </small>
         </div>
-        <p>
-          {t(
-            "Recovered value counts only attributed appointments that were completed.",
-          )}{" "}
-          {money(result.summary.completed_recovered_value_minor, locale)}.
-        </p>
       </section>
 
       <p className="field-help opportunity-guidance">
         {t(
-          "Noma does not send messages. Matches require recorded email consent and use only the requested service, date window and optional team preference.",
+          "Select a time to see up to three customers with email consent and no upcoming booking. Points reflect waitlist requests and visit patterns, not booking probability. Preview an email offer before sending.",
         )}
       </p>
 
@@ -106,6 +198,11 @@ export default async function RevenueRecovery({
         {service ? (
           <>
             <form method="get" key={day + service.id}>
+              <input
+                type="hidden"
+                name="month"
+                value={result.dashboard[0].month}
+              />
               <label className="field">
                 {t("Service")}
                 <select name="service" defaultValue={service.id}>
@@ -165,15 +262,7 @@ export default async function RevenueRecovery({
                       </summary>
                       <ul>
                         {times.map((slot) => (
-                          <li key={slot.starts_at}>
-                            <time dateTime={slot.starts_at}>
-                              {slotLabel(slot.starts_at, locale)}
-                            </time>{" "}
-                            –{" "}
-                            <time dateTime={slot.ends_at}>
-                              {slotLabel(slot.ends_at, locale)}
-                            </time>
-                          </li>
+                          <li key={slot.starts_at}>{recommendations(slot)}</li>
                         ))}
                       </ul>
                     </details>
@@ -181,11 +270,62 @@ export default async function RevenueRecovery({
                 })}
               </>
             )}
+            {released.length > 0 && (
+              <>
+                <h3>{t("Cancelled slots for this service and date")}</h3>
+                <ul>
+                  {released.map((slot) => (
+                    <li key={slot.staff_id + slot.starts_at}>
+                      <strong>
+                        {
+                          result.staff.find(
+                            (member) => member.id === slot.staff_id,
+                          )?.display_name
+                        }
+                      </strong>
+                      {recommendations(slot)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </>
         ) : (
           <p>{t("Add an active service to check availability.")}</p>
         )}
       </section>
+
+      {result.history.length > 0 && (
+        <section
+          className="panel empty-capacity"
+          aria-label={t("Recent email offers")}
+        >
+          <h2>{t("Recent email offers")}</h2>
+          <p>
+            {t("Provider acceptance does not confirm delivery or a booking.")}
+          </p>
+          <ul>
+            {result.history.map((item) => (
+              <li key={item.id}>
+                <strong>
+                  {item.display_name} · {item.service}
+                </strong>
+                <p>
+                  {appointmentDate(item.starts_at, locale)} ·{" "}
+                  {slotLabel(item.starts_at, locale)}
+                </p>
+                <p>
+                  {item.booked
+                    ? t("Booked via email link")
+                    : statuses[item.state]}{" "}
+                  · {appointmentDate(item.created_at, locale)} ·{" "}
+                  {slotLabel(item.created_at, locale)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="recovery-section-heading">
         <div>

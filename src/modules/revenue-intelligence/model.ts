@@ -1,0 +1,72 @@
+import { z } from "zod";
+import { addDays } from "../bookings/types";
+
+const amount = z.number().nonnegative();
+const row = z.object({
+  d: z.iso.date(),
+  id: z.uuid(),
+  display_name: z.string(),
+  available: amount,
+  booked: amount,
+  scheduled: amount,
+  earned: amount.int(),
+  pending: amount.int(),
+});
+type Row = z.infer<typeof row>;
+export const capacitySchema = z.object({
+  start: z.iso.date(),
+  end: z.iso.date(),
+  previous: z.iso.date(),
+  rows: row.array(),
+});
+
+// Aggregate staff-seconds first. A short shift must not carry the same
+// weight as a full day when computing the shop's rates.
+export function totals(rows: Row[]) {
+  let available = 0,
+    booked = 0,
+    earned = 0,
+    pending = 0,
+    scheduled = 0;
+  for (const r of rows) {
+    available += r.available;
+    booked += r.booked;
+    earned += r.earned;
+    pending += r.pending;
+    scheduled += r.scheduled;
+  }
+  return {
+    available,
+    booked,
+    earned,
+    pending,
+    unused: Math.max(0, available - booked),
+    outside: Math.max(0, scheduled - booked),
+    utilization: available ? booked / available : null,
+    perHour: available ? Math.round((earned * 3600) / available) : null,
+  };
+}
+
+export function capacityReport(value: unknown) {
+  const { start, end, previous, rows } = capacitySchema.parse(value);
+  const selected = rows.filter((r) => r.d >= start);
+  const names = new Map(selected.map((r) => [r.id, r.display_name]));
+  const team = Array.from(names, ([id, name]) => ({
+    id,
+    name,
+    ...totals(selected.filter((r) => r.id === id)),
+  })).sort((a, b) => a.name.localeCompare(b.name));
+  const days = [];
+  for (let day = start; day <= end; day = addDays(day, 1)) {
+    days.push({ day, ...totals(selected.filter((r) => r.d === day)) });
+  }
+  return {
+    start,
+    end,
+    previous,
+    team,
+    days,
+    current: totals(selected),
+    prior: totals(rows.filter((r) => r.d < start)),
+  };
+}

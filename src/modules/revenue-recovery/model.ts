@@ -33,3 +33,40 @@ export const recoverySummarySchema = z.object({
   booked_service_value_minor: z.number().int().nonnegative(),
   completed_recovered_value_minor: z.number().int().nonnegative(),
 });
+
+export const customerMatchSchema = z.object({
+  id: z.uuid(),
+  display_name: z.string(),
+  score: z.number().int().min(0).max(100),
+  cadence: z.number().nullable(),
+  elapsed: z.number().nullable(),
+  requested: z.boolean(),
+  preferred: z.boolean(),
+  due: z.boolean(),
+  near_due: z.boolean(),
+  usual_service: z.boolean(),
+  usual_staff: z.boolean(),
+  usual_day: z.boolean(),
+  usual_time: z.boolean(),
+});
+
+const metric = z.number().int().nonnegative();
+export const dashboardSchema = z
+  .array(
+    z.object({
+      month: z.string().regex(/^\d{4}-\d{2}$/),
+      bookings: metric,
+      pending: metric,
+      completed: metric,
+      cancelled: metric,
+      no_shows: metric,
+      filled: metric,
+      retained: metric,
+      pending_value: metric,
+      recovered: metric,
+      influenced: metric,
+      protected: metric,
+    }),
+  )
+  .length(6);
+export type RecoveryDashboardData = z.infer<typeof dashboardSchema>;

@@ -1,0 +1,40 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(12);
+select ok(not has_function_privilege('anon','public.capacity_report(uuid,date,text)','EXECUTE'),'Anonymous visitors cannot inspect staffing');
+select set_config('request.jwt.claim.sub',user_id::text,true) from public.tenant_memberships
+ where tenant_id='11111111-1111-4111-8111-111111111111' and role='owner' and active limit 1;
+select throws_ok($$select public.capacity_report('22222222-2222-4222-8222-222222222222','2026-03-29','day')$$,'42501','Not authorized','Tenant isolation');
+create temp table fixture as select '11111111-1111-4111-8111-111111111111'::uuid tid,
+ '30000000-0000-4000-8000-000000000001'::uuid staff,gen_random_uuid() cid;
+delete from public.availability_exceptions using fixture where tenant_id=tid;
+update public.business_hours set enabled=true,start_time='00:00',end_time='04:00',break_start=null,break_end=null from fixture where tenant_id=tid and weekday=0;
+update public.staff_working_hours set enabled=true,start_time='00:00',end_time='04:00',break_start=null,break_end=null from fixture where tenant_id=tid and staff_id=staff and weekday=0;
+create function pg_temp.metric(day date) returns jsonb language sql as $$
+ select r from fixture f cross join lateral jsonb_array_elements(public.capacity_report(tid,day,'day')->'rows') r
+ where r->>'id'=staff::text and r->>'d'=day::text;
+$$;
+select is(pg_temp.metric('2026-03-29')->>'available','10800.000000','Spring gap');
+select is(pg_temp.metric('2026-10-25')->>'available','18000.000000','Autumn repeated hour');
+update public.business_hours set enabled=true,start_time='09:00',end_time='18:00',break_start='12:00',break_end='13:00' from fixture where tenant_id=tid and weekday=1;
+update public.staff_working_hours set enabled=true,start_time='10:00',end_time='19:00',break_start='12:30',break_end='13:30' from fixture where tenant_id=tid and staff_id=staff and weekday=1;
+insert into public.customers(id,tenant_id,display_name,email) select cid,tid,'Capacity fixture',cid::text||'@example.test' from fixture;
+insert into public.appointments(tenant_id,location_id,customer_id,service_id,staff_id,service_name,price_minor,starts_at,ends_at,blocked_until,status)
+ select tid,l.id,cid,'10000000-0000-4000-8000-000000000001',staff,'Capacity fixture',3000,t,t+interval '45 minutes',t+interval '1 hour',status
+ from fixture join public.locations l on l.tenant_id=tid cross join (values
+ ('2032-01-05 09:30Z'::timestamptz,'completed'),('2032-01-05 11:00Z','confirmed'),
+ ('2032-01-05 14:00Z','cancelled'),('2032-01-05 15:00Z','no_show')) v(t,status);
+select is((pg_temp.metric('2032-01-05')->>'available')::numeric::int,23400,'Overlapping breaks deducted once');
+select is((pg_temp.metric('2032-01-05')->>'booked')::numeric::int,5400,'Clip buffers and visits to shift and exclude missed visits');
+select is((pg_temp.metric('2032-01-05')->>'earned')::numeric::int,3000,'Only completed service value');
+select is((pg_temp.metric('2032-01-05')->>'pending')::numeric::int,3000,'Confirmed value is separate');
+insert into public.availability_exceptions(tenant_id,location_id,staff_id,start_date,end_date,reason)
+ select tid,l.id,staff,'2032-01-05','2032-01-05','Leave' from fixture join public.locations l on l.tenant_id=tid;
+select is((pg_temp.metric('2032-01-05')->>'available')::numeric::int,0,'Leave removes availability');
+select is(public.capacity_report(tid,'2032-01-07','week')->>'start','2032-01-05','Week starts Monday') from fixture;
+select is(public.capacity_report(tid,'2032-03-31','month')->>'previous','2032-02-01','Compare complete months') from fixture;
+select set_config('request.jwt.claim.sub',user_id::text,true) from public.tenant_memberships
+ where tenant_id='11111111-1111-4111-8111-111111111111' and role='staff' and active limit 1;
+select throws_ok($$select public.capacity_report('11111111-1111-4111-8111-111111111111','2032-01-05','day')$$,'42501','Not authorized','Staff cannot see revenue');
+select * from finish();
+rollback;

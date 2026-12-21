@@ -18,6 +18,7 @@ const portuguese: Record<string, string> = {
   Overview: "Visão geral",
   Calendar: "Agenda",
   "Revenue protection": "Proteção de receita",
+  "Revenue intelligence": "Inteligência de receitas",
   "Revenue recovery": "Recuperação de receita",
   Customers: "Clientes",
   Services: "Serviços",
@@ -544,8 +545,48 @@ const portuguese: Record<string, string> = {
   "booked service value": "valor de serviços marcados",
   "Recovered value counts only attributed appointments that were completed.":
     "O valor recuperado conta apenas marcações atribuídas que foram concluídas.",
-  "Noma does not send messages. Matches require recorded email consent and use only the requested service, date window and optional team preference.":
-    "A Noma não envia mensagens. As correspondências exigem consentimento de email registado e utilizam apenas o serviço, o intervalo de datas e a preferência opcional de profissional.",
+  "Select a time to see up to three customers with email consent and no upcoming booking. Points reflect waitlist requests and visit patterns, not booking probability. Preview an email offer before sending.":
+    "Selecione uma hora para ver até três clientes com consentimento de email e sem marcações futuras. Os pontos refletem pedidos e hábitos de visita, não a probabilidade de reserva. Pré-visualize a oferta antes de enviar o email.",
+  "An unsubscribe link is included. This offer does not reserve the time.":
+    "Inclui uma ligação para cancelar a subscrição. Esta oferta não reserva o horário.",
+  "I approve sending this email now.": "Autorizo o envio deste email agora.",
+  "Send offer": "Enviar oferta",
+  "Preview only. Email sending is disabled for this shop.":
+    "Apenas pré-visualização. O envio de email está desativado neste espaço.",
+  "Booked via email link": "Marcação através de email",
+  "Accepted by provider": "Aceite pelo fornecedor",
+  "Rejected by provider": "Recusado pelo fornecedor",
+  "Pending confirmation": "A aguardar confirmação",
+  "Check provider status": "Verifique o estado junto do fornecedor",
+  "Preview email": "Pré-visualizar email",
+  "Offer appointment to": "Propor marcação a",
+  "Recent email offers": "Ofertas recentes por email",
+  "Provider acceptance does not confirm delivery or a booking.":
+    "A aceitação pelo fornecedor não confirma a entrega nem uma marcação.",
+  "Email sending is unavailable.": "O envio de email está indisponível.",
+  "Could not verify this offer.": "Não foi possível verificar esta oferta.",
+  "Email status uncertain. Check the provider before retrying.":
+    "Estado do email incerto. Consulte o fornecedor antes de tentar novamente.",
+  "The email provider rejected the offer.":
+    "O fornecedor de email recusou a oferta.",
+  "Email accepted by the provider.": "Email aceite pelo fornecedor.",
+  "This recommendation is no longer available.":
+    "Esta recomendação já não está disponível.",
+  "This customer already has a recent offer or an offer for this time.":
+    "Este cliente já recebeu uma oferta recente ou para este horário.",
+  Recommendations: "Recomendações",
+  "No eligible customers for this time.":
+    "Sem clientes elegíveis para esta hora.",
+  "Waitlist request +50": "Pedido em lista de espera +50",
+  "Requested barber +5": "Profissional solicitado +5",
+  "Due or overdue +20": "Visita prevista ou em atraso +20",
+  "Due soon +10": "Visita prevista em breve +10",
+  "Usual service +10": "Serviço habitual +10",
+  "Usual barber +5": "Profissional habitual +5",
+  "Usual weekday +5": "Dia da semana habitual +5",
+  "Usual time of day +5": "Horário habitual +5",
+  "Cancelled slots for this service and date":
+    "Cancelamentos para este serviço e data",
   "Cancellation matches": "Correspondências de cancelamentos",
   "RELEASED TIME": "HORÁRIO LIBERTADO",
   "current service value": "valor atual do serviço",

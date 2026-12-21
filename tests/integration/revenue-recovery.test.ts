@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { customerMatchSchema } from "../../src/modules/revenue-recovery/model";
 import { addDays, shopDate } from "../../src/modules/bookings/types";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -92,7 +93,7 @@ beforeAll(async () => {
   ).data!;
   for (let day = 30; day < 40; day++) {
     const slots = await emptySlots(addDays(shopDate(), day));
-    if (slots.length) {
+    if (slots.length > 1) {
       start = slots.at(-1)!.starts_at;
       break;
     }
@@ -141,7 +142,7 @@ afterAll(async () => {
   await admin
     .from("customer_consent_events")
     .delete()
-    .eq("customer_id", targetCustomer);
+    .in("customer_id", [targetCustomer, sourceCustomer]);
   await admin
     .from("customers")
     .delete()
@@ -172,6 +173,147 @@ it("separates released time from bookable, non-overlapping capacity", async () =
   expect(await emptySlots(addDays(shopDate(), 91))).toEqual([]);
 });
 
+const matchingArgs = () => ({
+  p_tenant: tenant,
+  p_service: service,
+  p_day: shopDate(new Date(start)),
+});
+async function rankedSlots() {
+  const { data, error } = await owner.rpc("recovery_matches", matchingArgs());
+  expect(error).toBeNull();
+  return (data as (EmptySlot & { released: boolean; matches: unknown })[])
+    .filter((slot) => slot.staff_id === staffId)
+    .map((slot) => ({
+      ...slot,
+      matches: customerMatchSchema.array().parse(slot.matches),
+    }));
+}
+
+it("limits recommendations to managers and ranks returning customers on both kinds of opening", async () => {
+  for (const db of [client(), staff, other])
+    expect((await db.rpc("recovery_matches", matchingArgs())).error?.code).toBe(
+      "42501",
+    );
+  const { p_day: day } = matchingArgs();
+  const ids = [crypto.randomUUID(), crypto.randomUUID()];
+  const visits = ids.map((id, index) => {
+    const at = new Date(addDays(day, -84 - index * 28) + "T05:00:00Z");
+    const end = new Date(+at + 30 * 60000).toISOString();
+    return {
+      id,
+      tenant_id: tenant,
+      customer_id: targetCustomer,
+      location_id: "11111111-1111-4111-8111-111111111112",
+      service_id: service,
+      staff_id: staffId,
+      service_name: "Matching fixture",
+      price_minor: 2800,
+      starts_at: at.toISOString(),
+      ends_at: end,
+      blocked_until: end,
+      status: "completed",
+    };
+  });
+  expect((await admin.from("appointments").insert(visits)).error).toBeNull();
+  appointments.push(...ids);
+  try {
+    const slots = await rankedSlots();
+    for (const released of [false, true]) {
+      const slot = slots.find((item) => item.released === released);
+      expect(slot?.matches.find((m) => m.id === targetCustomer)).toMatchObject({
+        score: 40,
+        cadence: 28,
+        elapsed: 84,
+        usual_day: true,
+        usual_time: false,
+        usual_service: true,
+        usual_staff: true,
+        due: true,
+        requested: false,
+      });
+    }
+    const setConsent = async (consent: boolean) => {
+      const result = await owner.rpc("set_customer_marketing_consent", {
+        p_tenant: tenant,
+        p_customer: sourceCustomer,
+        p_version: consent ? 1 : 2,
+        p_consent: consent,
+        p_confirmed: true,
+      });
+      expect(result.error).toBeNull();
+    };
+    await setConsent(true);
+    const request = await owner.rpc("create_waitlist_entry", {
+      p_tenant: tenant,
+      p_customer: sourceCustomer,
+      p_service: service,
+      p_staff: staffId,
+      p_earliest: day,
+      p_latest: day,
+    });
+    expect(request.error).toBeNull();
+    try {
+      const ranked = await rankedSlots();
+      expect(
+        ranked
+          .find((slot) => !slot.released)
+          ?.matches.slice(0, 2)
+          .map((m) => m.id),
+      ).toEqual([sourceCustomer, targetCustomer]);
+      expect(
+        ranked
+          .find((slot) => slot.released)
+          ?.matches.some((m) => m.id === sourceCustomer),
+      ).toBe(false);
+    } finally {
+      await admin.from("waitlist_entries").delete().eq("id", request.data!);
+      await setConsent(false);
+    }
+    const upcoming = await owner.rpc("rebook_customer", {
+      p_tenant: tenant,
+      p_customer: targetCustomer,
+      p_customer_version: 2,
+      p_service: service,
+      p_staff: staffId,
+      p_start: slots.find((slot) => !slot.released)!.starts_at,
+      p_price: serviceRow.price_minor,
+      p_duration: serviceRow.duration_minutes,
+      p_request: crypto.randomUUID(),
+    });
+    expect(upcoming.error).toBeNull();
+    appointments.push(upcoming.data!);
+    expect(
+      (await rankedSlots())
+        .find((slot) => slot.released)
+        ?.matches.map((m) => m.id),
+    ).not.toContain(targetCustomer);
+    expect(
+      (await admin.from("appointments").delete().eq("id", upcoming.data!))
+        .error,
+    ).toBeNull();
+    for (const consent of [false, true]) {
+      expect(
+        (
+          await owner.rpc("set_customer_marketing_consent", {
+            p_tenant: tenant,
+            p_customer: targetCustomer,
+            p_version: consent ? 3 : 2,
+            p_consent: consent,
+            p_confirmed: true,
+          })
+        ).error,
+      ).toBeNull();
+      expect(
+        (await rankedSlots()).some((slot) =>
+          slot.matches.some((m) => m.id === targetCustomer),
+        ),
+      ).toBe(consent);
+    }
+  } finally {
+    await admin.from("appointments").delete().in("id", ids);
+  }
+});
+
 it("matches a cancelled slot and attributes an exact-slot recovery booking", async () => {
   const day = shopDate(new Date(start));
   const created = await owner.rpc("create_waitlist_entry", {
@@ -184,6 +326,17 @@ it("matches a cancelled slot and attributes an exact-slot recovery booking", asy
   });
   expect(created.error).toBeNull();
   waitlist = created.data!;
+  const slots = await rankedSlots();
+  expect(slots.find((slot) => slot.released)?.matches[0]).toMatchObject({
+    id: targetCustomer,
+    score: 55,
+    requested: true,
+    preferred: true,
+    cadence: null,
+  });
+  expect(slots.find((slot) => !slot.released)?.matches[0].id).toBe(
+    targetCustomer,
+  );
 
   const match = await owner
     .from("revenue_recovery_opportunities")

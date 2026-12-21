@@ -4509,3 +4509,212 @@ textarea {
   border-radius: 8px;
   font-size: 13px;
 }
+.empty-capacity ul > li {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.customer-matches summary span {
+  display: block;
+  color: var(--green);
+}
+.customer-matches ol {
+  padding-left: 18px;
+}
+.customer-matches a {
+  text-decoration: underline;
+  font-weight: 700;
+}
+.customer-matches p {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.offer-review {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.offer-review .shop-button {
+  margin-top: 6px;
+}
+
+.recovery-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  font-size: 14px;
+}
+.recovery-dashboard header,
+.recovery-dashboard form,
+.recovery-dashboard dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.recovery-dashboard header {
+  justify-content: space-between;
+}
+.recovery-dashboard form {
+  align-items: end;
+}
+.recovery-dashboard .field {
+  min-width: 0;
+}
+.recovery-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.recovery-metrics article {
+  padding: 20px;
+  background: var(--paper);
+  border-radius: 14px;
+}
+.recovery-metrics article:first-child {
+  background: var(--green);
+  color: white;
+}
+.recovery-metrics strong {
+  display: block;
+  margin: 10px 0;
+  font:
+    600 30px "Manrope",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.recovery-metrics article:first-child p {
+  color: white;
+}
+.recovery-metrics p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.recovery-dashboard dl {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.recovery-dashboard dl div {
+  flex: 1 1 105px;
+}
+.recovery-dashboard dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.recovery-dashboard dd {
+  font-size: 21px;
+  font-weight: 600;
+  margin: 4px 0 0;
+}
+.recovery-dashboard summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.recovery-dashboard table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.recovery-dashboard th,
+.recovery-dashboard td {
+  text-align: left;
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.recovery-dashboard th:first-child {
+  width: 18%;
+}
+.recovery-dashboard td span,
+.recovery-dashboard td i {
+  display: block;
+  height: 5px;
+  border-radius: 4px;
+  background: var(--line);
+  margin-top: 5px;
+}
+.recovery-dashboard td i {
+  background: var(--green);
+}
+.recovery-dashboard td:nth-child(3) i {
+  background: #94702c;
+}
+.recovery-dashboard td:nth-child(4) i {
+  background: #49688a;
+}
+.recovery-ledger-title {
+  margin: 28px 0 14px;
+  font-size: 18px;
+}
+@media (max-width: 720px) {
+  .recovery-metrics {
+    grid-template-columns: 1fr;
+  }
+  .recovery-dashboard table {
+    font-size: 12px;
+  }
+  .recovery-dashboard td,
+  .recovery-dashboard th {
+    padding: 8px 2px;
+  }
+}
+
+.capacity-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.capacity-report .recovery-dashboard form {
+  flex-wrap: wrap;
+}
+.capacity-report .recovery-dashboard .field {
+  flex: 1 1 124px;
+}
+.capacity-report form input,
+.capacity-report form select {
+  min-width: 0;
+  width: 100%;
+}
+.capacity-report a {
+  text-decoration: underline;
+  color: var(--green);
+}
+.capacity-team article {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.capacity-team article > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+.capacity-team dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+.capacity-team dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.capacity-team dd {
+  font-size: 16px;
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+.capacity-track {
+  height: 8px;
+  background: var(--line);
+  margin: 12px 0 16px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.capacity-track span {
+  background: var(--green);
+  display: block;
+  height: 100%;
+}

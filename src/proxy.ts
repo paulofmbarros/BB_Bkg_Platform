@@ -19,7 +19,7 @@ export async function proxy(request: NextRequest) {
       request.method !== "HEAD" &&
       !(
         request.method === "POST" &&
-        ["/api/booking", "/api/booking/deposit"].includes(
+        ["/api/booking", "/api/booking/deposit", "/api/booking/offer"].includes(
           request.nextUrl.pathname,
         )
       )
@@ -30,6 +30,8 @@ export async function proxy(request: NextRequest) {
         "/",
         "/book",
         "/manage",
+        "/offer",
+        "/api/booking/offer",
         "/api/booking",
         "/api/booking/deposit",
       ].includes(request.nextUrl.pathname)

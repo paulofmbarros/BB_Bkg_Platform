@@ -442,7 +442,7 @@ export type Database = {
           id: string
           marketing_consent: boolean
           recorded_at: string
-          recorded_by: string
+          recorded_by: string | null
           tenant_id: string
         }
         Insert: {
@@ -451,7 +451,7 @@ export type Database = {
           id?: string
           marketing_consent: boolean
           recorded_at?: string
-          recorded_by?: string
+          recorded_by?: string | null
           tenant_id: string
         }
         Update: {
@@ -460,7 +460,7 @@ export type Database = {
           id?: string
           marketing_consent?: boolean
           recorded_at?: string
-          recorded_by?: string
+          recorded_by?: string | null
           tenant_id?: string
         }
         Relationships: [
@@ -1654,6 +1654,49 @@ export type Database = {
       }
     }
     Functions: {
+      capacity_report: {
+        Args: { p_date: string; p_period: string; p_tenant: string }
+        Returns: Json
+      }
+      claim_recovery_email: {
+        Args: {
+          p_customer: string
+          p_hash: string
+          p_service: string
+          p_staff: string
+          p_start: string
+          p_tenant: string
+        }
+        Returns: Json
+      }
+      finish_recovery_email: {
+        Args: {
+          p_id: string
+          p_message: string
+          p_provider: string
+          p_state: string
+        }
+        Returns: undefined
+      }
+      prepare_booking_offer: {
+        Args: { p_email: string; p_hash: string; p_recipient: string }
+        Returns: string
+      }
+      review_booking_offer: {
+        Args: {
+          p_hash: string
+          p_host: string
+          p_management_hash?: string
+          p_quote?: Json
+        }
+        Returns: Json
+      }
+      recovery_dashboard: {
+        Args: { p_month: string; p_tenant: string }
+        Returns: Json
+      }
+      recovery_email_history: { Args: { p_tenant: string }; Returns: Json }
+      unsubscribe_recovery_email: { Args: { p_hash: string }; Returns: undefined }
       empty_slots: {
         Args: { p_day: string; p_service: string; p_tenant: string }
         Returns: Json
@@ -1843,6 +1886,10 @@ export type Database = {
         Returns: string
       }
       revenue_protection_summary: { Args: { p_tenant: string }; Returns: Json }
+      recovery_matches: {
+        Args: { p_day: string; p_service: string; p_tenant: string }
+        Returns: Json
+      }
       revenue_recovery_summary: { Args: { p_tenant: string }; Returns: Json }
       save_branding: {
         Args: {

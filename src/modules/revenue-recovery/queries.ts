@@ -4,15 +4,30 @@ import { z } from "zod";
 import { addDays, shopDate, slotSchema } from "@/modules/bookings/types";
 import { notFound } from "next/navigation";
 import { requireTenant } from "@/modules/tenancy/context";
-import { recoveryOpportunitySchema, recoverySummarySchema } from "./model";
+import {
+  customerMatchSchema,
+  dashboardSchema,
+  recoveryOpportunitySchema,
+  recoverySummarySchema,
+} from "./model";
 
 export async function getRevenueRecovery(
   slug: string,
-  filters: { day?: string | string[]; service?: string | string[] } = {},
+  filters: {
+    month?: string | string[];
+    day?: string | string[];
+    service?: string | string[];
+  } = {},
 ) {
   const context = await requireTenant(slug);
   if (context.supportMode || context.role === "staff") notFound();
 
+  const today = shopDate();
+  const month =
+    typeof filters.month === "string" &&
+    /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(filters.month)
+      ? filters.month
+      : today.slice(0, 7);
   const [
     opportunities,
     waitlist,
@@ -20,6 +35,8 @@ export async function getRevenueRecovery(
     services,
     staff,
     assignments,
+    history,
+    dashboard,
     summary,
   ] = await Promise.all([
     context.db
@@ -59,6 +76,11 @@ export async function getRevenueRecovery(
       .from("staff_services")
       .select("staff_id,service_id")
       .eq("tenant_id", context.tenant.id),
+    context.db.rpc("recovery_email_history", { p_tenant: context.tenant.id }),
+    context.db.rpc("recovery_dashboard", {
+      p_tenant: context.tenant.id,
+      p_month: month + "-01",
+    }),
     context.db.rpc("revenue_recovery_summary", {
       p_tenant: context.tenant.id,
     }),
@@ -71,13 +93,14 @@ export async function getRevenueRecovery(
     services,
     staff,
     assignments,
+    history,
+    dashboard,
     summary,
   ]) {
     if (result.error)
       throw new Error("Could not load revenue recovery. Please try again.");
   }
 
-  const today = shopDate();
   const lastDay = addDays(today, 90);
   const requested = z.iso.date().safeParse(filters.day).data;
   const day =
@@ -88,20 +111,32 @@ export async function getRevenueRecovery(
     services.data!.find((item) => item.id === filters.service) ??
     services.data![0];
   const scan = service
-    ? await context.db.rpc("empty_slots", {
+    ? await context.db.rpc("recovery_matches", {
         p_tenant: context.tenant.id,
         p_service: service.id,
         p_day: day,
       })
     : null;
   const slots = slotSchema
-    .extend({ staff_id: z.uuid() })
+    .extend({
+      staff_id: z.uuid(),
+      released: z.boolean(),
+      matches: customerMatchSchema.array(),
+    })
     .array()
     .safeParse(scan?.data);
 
   return {
     ...context,
-    capacity: { today, lastDay, day, service, slots: slots.data },
+    dashboard: dashboardSchema.parse(dashboard.data),
+    capacity: {
+      today,
+      lastDay,
+      day,
+      service,
+      slots: slots.data?.filter((slot) => !slot.released),
+      released: slots.data?.filter((slot) => slot.released) ?? [],
+    },
     opportunities: opportunities.data!.map((row) =>
       recoveryOpportunitySchema.parse(row),
     ),
@@ -117,6 +152,18 @@ export async function getRevenueRecovery(
         .data!.filter((assignment) => assignment.staff_id === member.id)
         .map((assignment) => assignment.service_id),
     })),
+    history: z
+      .object({
+        id: z.uuid(),
+        display_name: z.string(),
+        service: z.string(),
+        starts_at: z.string(),
+        created_at: z.string(),
+        booked: z.boolean(),
+        state: z.enum(["accepted", "failed", "pending", "unknown"]),
+      })
+      .array()
+      .parse(history.data),
     summary: recoverySummarySchema.parse(summary.data),
   };
 }
