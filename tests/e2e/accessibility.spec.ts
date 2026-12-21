@@ -14,6 +14,7 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
     "/workspace/porto-gentlemen/services",
     "/workspace/porto-gentlemen/hours",
     "/workspace/porto-gentlemen/revenue-protection",
+    "/workspace/porto-gentlemen/revenue-intelligence",
     "/workspace/porto-gentlemen/revenue-recovery",
     "/preview/porto-gentlemen",
   ]) {
@@ -21,6 +22,28 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
     await page
       .locator(path.startsWith("/preview") ? ".shop-page" : ".main-content")
       .waitFor();
+    if (path.endsWith("/revenue-intelligence")) {
+      const report = page.getByRole("region", { name: "Revenue intelligence" });
+      const daily = page.getByRole("region", { name: "Daily capacity" });
+      await expect(daily.locator("tbody tr")).toHaveCount(7);
+      await report.getByLabel("Period").selectOption("month");
+      await report.getByLabel("Date", { exact: true }).fill("2028-02-14");
+      await report.getByRole("button", { name: "View report" }).click();
+      await expect(daily.locator("tbody tr")).toHaveCount(29);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(
+        report.getByRole("heading", { name: "Revenue per available hour" }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await report.getByLabel("Period").selectOption("day");
+      await report.getByRole("button", { name: "View report" }).click();
+      await expect(daily.locator("tbody tr")).toHaveCount(1);
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    }
     if (path.endsWith("/revenue-recovery")) {
       const capacity = page.getByRole("region", { name: "Empty slots" });
       const date = capacity.getByLabel("Date");

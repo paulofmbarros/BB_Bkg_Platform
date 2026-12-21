@@ -1,0 +1,18 @@
+# Revenue intelligence
+
+Owners and managers can open **Revenue intelligence** to compare a Lisbon calendar day, Monday–Sunday week or month with the immediately preceding period. The current week opens by default. The report includes the whole period, so current-period results can change as appointments are completed. Staff and support sessions cannot view the report.
+
+## How to read the numbers
+
+- **Available hours** add up the overlap of shop opening hours and active team members’ shifts. Overlapping shop and staff breaks are deducted once. Closures and staff leave remove the affected shifts. The clock follows Lisbon daylight saving changes.
+- **Booked hours** include confirmed and completed appointments through the end of their cleanup buffers, limited to available time. Cancellations and no-shows contribute zero. Past confirmed visits still count as booked until their outcome is updated.
+- **Utilization** divides total booked hours by total available hours. Each hour carries equal weight, even when team members work different shifts.
+- **Unused hours** are the difference between available and booked time. They can include short gaps and time already past. Select an upcoming date within the booking window to check actual service availability in Revenue recovery.
+- **Revenue per available hour** divides the quoted value of completed services by all available staff hours. Confirmed service value is separate. Deposits, refunds and projected sales are excluded. The app does not verify payment collection.
+- **Unavailable rates** appear as a dash when the denominator is zero. Hours display as decimals. Calculations use unrounded time.
+
+For example, 16 booked hours across 24 available staff hours produce 66.7% utilization and eight unused hours. If completed services total €800, revenue per available hour is €33.33.
+
+## Historical limits
+
+Noma uses the current roster, weekly hours and dated exceptions. It has no historical shift snapshots. A change to a weekly schedule or a staff deactivation can change a past period’s denominator. Completed visits outside the current schedule still count toward service value. The report flags booked time outside the schedule and excludes those hours from utilization. Compare periods with similar schedules and check pending outcomes before drawing conclusions.

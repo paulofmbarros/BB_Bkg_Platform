@@ -4660,3 +4660,61 @@ textarea {
     padding: 8px 2px;
   }
 }
+
+.capacity-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.capacity-report .recovery-dashboard form {
+  flex-wrap: wrap;
+}
+.capacity-report .recovery-dashboard .field {
+  flex: 1 1 124px;
+}
+.capacity-report form input,
+.capacity-report form select {
+  min-width: 0;
+  width: 100%;
+}
+.capacity-report a {
+  text-decoration: underline;
+  color: var(--green);
+}
+.capacity-team article {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.capacity-team article > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+.capacity-team dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+.capacity-team dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.capacity-team dd {
+  font-size: 16px;
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+.capacity-track {
+  height: 8px;
+  background: var(--line);
+  margin: 12px 0 16px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.capacity-track span {
+  background: var(--green);
+  display: block;
+  height: 100%;
+}

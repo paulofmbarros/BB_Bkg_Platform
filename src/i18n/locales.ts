@@ -18,6 +18,7 @@ const portuguese: Record<string, string> = {
   Overview: "Visão geral",
   Calendar: "Agenda",
   "Revenue protection": "Proteção de receita",
+  "Revenue intelligence": "Inteligência de receitas",
   "Revenue recovery": "Recuperação de receita",
   Customers: "Clientes",
   Services: "Serviços",

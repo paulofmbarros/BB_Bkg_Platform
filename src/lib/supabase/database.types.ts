@@ -1654,6 +1654,10 @@ export type Database = {
       }
     }
     Functions: {
+      capacity_report: {
+        Args: { p_date: string; p_period: string; p_tenant: string }
+        Returns: Json
+      }
       claim_recovery_email: {
         Args: {
           p_customer: string

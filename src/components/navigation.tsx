@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard,
+  ChartColumn,
   CalendarDays,
   Scissors,
   UsersRound,
@@ -53,6 +54,11 @@ export function Navigation({
             path: "/revenue-recovery",
             label: t("Revenue recovery"),
             icon: RefreshCw,
+          },
+          {
+            path: "/revenue-intelligence",
+            label: t("Revenue intelligence"),
+            icon: ChartColumn,
           },
         ]
       : []),
