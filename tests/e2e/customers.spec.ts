@@ -99,10 +99,12 @@ test("customer directory, visit filters and contact edits work on mobile", async
   await expect(
     page.getByRole("heading", { name: "Your day, in good hands." }),
   ).toBeVisible();
-  await expect(
-    page.locator(".appointment-card").filter({ hasText: original }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: original, exact: true }).click();
+  const customerLink = page
+    .locator(`.appointment-card a[href="${base}/${id}"]`)
+    .first();
+  await expect(customerLink).toHaveAccessibleName(original);
+  await expect(customerLink).toBeVisible();
+  await customerLink.click();
   await expect(page).toHaveURL(new RegExp(id));
 });
 test("staff customer profiles remain read-only and exclude unrelated customers", async ({
