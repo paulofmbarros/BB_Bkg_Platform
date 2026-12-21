@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(29);
 select ok(not has_function_privilege('anon','public.claim_recovery_email(uuid,uuid,uuid,uuid,timestamptz,text)','EXECUTE'),'Anonymous requests cannot claim offers');
 select ok(not has_function_privilege('authenticated','public.finish_recovery_email(uuid,text,text,text)','EXECUTE'),'Managers cannot forge provider acceptance');
 select ok(not has_table_privilege('authenticated','private.recovery_emails','SELECT'),'Token hashes remain private');
@@ -35,9 +35,43 @@ select throws_ok(format('select public.claim_recovery_email(%L,%L,%L,%L,%L,%L)',
 select public.finish_recovery_email((claim->>'id')::uuid,'failed','','Test') from attempt;
 select is(public.recovery_email_history(tid)->0->>'state','failed','Failed offer visible to manager') from fixture;
 create temp table retry as select public.claim_recovery_email(tid,cid,staff,service,start_at,repeat('d',64)) claim from opening;
+select ok(not has_function_privilege('authenticated','public.prepare_booking_offer(uuid,text,text)','EXECUTE'),'Managers cannot issue customer links');
+select ok(not has_function_privilege('anon','public.review_booking_offer(text,text,jsonb,text)','EXECUTE'),'Direct anonymous redemption disabled');
+create temp table link as select public.prepare_booking_offer((claim->>'id')::uuid,repeat('e',64),claim->>'email') host,repeat('e',64) digest from retry;
+select ok(public.review_booking_offer(host,digest) is null,'Pending email is not redeemable') from link;
 select public.finish_recovery_email((claim->>'id')::uuid,'accepted','mock-id','Test') from retry;
 select is((select state from private.recovery_emails where unsubscribe_hash=repeat('d',64)),'accepted','Rejected offers can be retried');
 select is((select count(*)::int from public.waitlist_recovery_actions x join public.waitlist_entries w on x.waitlist_entry_id=w.id join fixture on w.customer_id=cid where x.message='Test'),1,'Accepted cancellation email records recovery contact');
+select ok(public.review_booking_offer('atelier-lisboa.localhost',digest) is null,'Offer is bound to the shop') from link;
+select ok(public.review_booking_offer(host,repeat('d',64)) is null,'Unsubscribe token cannot book') from link;
+create temp table review as select *,public.review_booking_offer(host,digest) quote from link;
+select ok(quote ? 'price' and not quote ? 'email','Review exposes price without customer identity') from review;
+select ok(public.review_booking_offer(host,digest,quote||'{"price":-1}',repeat('f',64)) is null,'Reject stale quote') from review;
+savepoint expired_offer;
+update private.recovery_emails set created_at=now()-interval '25 hours' where booking_hash=repeat('e',64);
+select ok(public.review_booking_offer(host,digest,quote,repeat('f',64)) is null,'Expired link cannot confirm') from review;
+rollback to expired_offer;
+savepoint withdrawn;
+select public.unsubscribe_recovery_email(repeat('d',64));
+select ok(public.review_booking_offer(host,digest,quote,repeat('f',64)) is null,'Consent withdrawn after preview blocks confirmation') from review;
+rollback to withdrawn;
+savepoint conflict;
+insert into public.appointments(tenant_id,location_id,customer_id,service_id,staff_id,service_name,price_minor,starts_at,ends_at,blocked_until)
+ select a.tenant_id,a.location_id,a.customer_id,a.service_id,a.staff_id,a.service_name,a.price_minor,a.starts_at,a.ends_at,a.blocked_until
+ from public.appointments a join private.recovery_emails e on e.source_id=a.id where e.booking_hash=repeat('e',64);
+select ok(public.review_booking_offer(host,digest,quote,repeat('f',64)) is null,'Another booking wins the slot') from review;
+rollback to conflict;
+savepoint changed;
+update public.revenue_protection_policies set enabled=true,deposit_rule='all',deposit_percent=50 where tenant_id=(select tid from fixture);
+select ok(public.review_booking_offer(host,digest,quote,repeat('f',64)) is null,'New deposit requires fresh review') from review;
+rollback to changed;
+select ok((public.review_booking_offer(host,digest,quote,repeat('f',64))->>'booked')::boolean,'Confirm exact time') from review;
+select is(public.review_booking_offer(host,digest,quote,repeat('f',64))->>'used','false','Retry recovers original receipt') from review;
+select is(public.review_booking_offer(host,digest,quote,repeat('1',64))->>'used','true','New browser cannot replace receipt') from review;
+select is((select count(*)::int from public.appointments a join fixture f on a.customer_id=f.cid
+ join public.waitlist_recovery_actions x on x.attributed_appointment_id=a.id
+ join public.waitlist_entries w on x.waitlist_entry_id=w.id and w.status='booked'),1,'One attributed appointment and closed request');
+select is((select count(*)::int from private.booking_capabilities where token_hash=decode(repeat('f',64),'hex')),1,'Created one management link');
 select public.unsubscribe_recovery_email(repeat('d',64));
 select public.unsubscribe_recovery_email(repeat('d',64));
 select is((select marketing_consent from public.customers join fixture on id=cid),false,'Unsubscribe withdraws consent');

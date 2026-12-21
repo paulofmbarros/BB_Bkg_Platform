@@ -16,6 +16,7 @@ const offer = {
   email: "customer@example.test",
   message: "Opening",
   token: "a".repeat(64),
+  bookingLink: "https://shop.example/offer#" + "b".repeat(64),
   locale: "en" as const,
 };
 afterEach(() => vi.unstubAllEnvs());
@@ -54,6 +55,8 @@ it("submits a single email with an idempotency key and unsubscribe link", async 
     "Idempotency-Key": "recovery/attempt",
   });
   const payload = JSON.parse(String(init?.body));
+  expect(payload.text).toContain(offer.bookingLink);
+  expect(payload.headers["List-Unsubscribe"]).not.toContain(offer.bookingLink);
   expect(payload.to).toEqual([offer.email]);
   expect(payload.text).toContain(
     config.origin + "/unsubscribe?token=" + offer.token,

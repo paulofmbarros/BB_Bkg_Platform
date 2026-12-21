@@ -195,7 +195,16 @@ export async function sendRecoveryEmail(
     slot.start,
     locale,
   );
+  const bookingToken = randomBytes(32).toString("hex");
+  const { data: host } = await admin.rpc("prepare_booking_offer", {
+    p_email: offer.id,
+    p_hash: tokenHash(bookingToken),
+    p_recipient: offer.email,
+  });
   if (
+    !host ||
+    !/^[a-z0-9.-]+$/.test(host) ||
+    host.endsWith(".localhost") ||
     !z.email().safeParse(offer.email).success ||
     message !== form.get("preview")
   ) {
@@ -210,6 +219,7 @@ export async function sendRecoveryEmail(
   }
   const outcome = await deliverOffer(config, {
     ...offer,
+    bookingLink: `https://${host}/offer#${bookingToken}`,
     message,
     locale,
     token,

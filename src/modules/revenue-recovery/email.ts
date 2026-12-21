@@ -39,8 +39,8 @@ export function offerMessage(
   const day = appointmentDate(start, locale);
   const time = slotLabel(start, locale);
   return locale === "pt"
-    ? `${shop} tem uma vaga para ${service} com ${staff} em ${day} às ${time}. Responda a este email se tiver interesse. A vaga ainda não está reservada.`
-    : `${shop} has an opening for ${service} with ${staff} on ${day} at ${time}. Reply to this email if interested. The time is not reserved.`;
+    ? `${shop} tem uma vaga para ${service} com ${staff} em ${day} às ${time}. Consulte os detalhes e confirme através da ligação privada. Responda se precisar de ajuda. A vaga ainda não está reservada.`
+    : `${shop} has an opening for ${service} with ${staff} on ${day} at ${time}. Review and confirm using your private link. Reply if you need help. The time is not reserved.`;
 }
 
 export async function deliverOffer(
@@ -50,6 +50,7 @@ export async function deliverOffer(
     email: string;
     message: string;
     token: string;
+    bookingLink: string;
     locale: "en" | "pt";
   },
   send = fetch,
@@ -77,6 +78,14 @@ export async function deliverOffer(
         subject: pt ? "Horário disponível" : "Appointment available",
         text:
           offer.message +
+          "\n\n" +
+          (pt ? "Ver e confirmar marcação" : "Review and confirm appointment") +
+          ": " +
+          offer.bookingLink +
+          "\n" +
+          (pt
+            ? "Ligação válida por 24 horas ou até 30 minutos antes da marcação, conforme o que ocorrer primeiro. Não partilhe."
+            : "Private link expires in 24 hours or 30 minutes before the appointment, whichever comes first. Do not share.") +
           "\n\n" +
           (pt
             ? "Cancelar emails de marketing"

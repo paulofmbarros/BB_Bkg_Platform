@@ -1674,6 +1674,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      prepare_booking_offer: {
+        Args: { p_email: string; p_hash: string; p_recipient: string }
+        Returns: string
+      }
+      review_booking_offer: {
+        Args: {
+          p_hash: string
+          p_host: string
+          p_management_hash?: string
+          p_quote?: Json
+        }
+        Returns: Json
+      }
       recovery_email_history: { Args: { p_tenant: string }; Returns: Json }
       unsubscribe_recovery_email: { Args: { p_hash: string }; Returns: undefined }
       empty_slots: {

@@ -142,6 +142,7 @@ export async function getRevenueRecovery(
         service: z.string(),
         starts_at: z.string(),
         created_at: z.string(),
+        booked: z.boolean(),
         state: z.enum(["accepted", "failed", "pending", "unknown"]),
       })
       .array()

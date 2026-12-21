@@ -4529,3 +4529,11 @@ textarea {
   margin: 6px 0;
   color: var(--muted);
 }
+.offer-review {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.offer-review .shop-button {
+  margin-top: 6px;
+}

@@ -307,8 +307,10 @@ export default async function RevenueRecovery({
                   {slotLabel(item.starts_at, locale)}
                 </p>
                 <p>
-                  {statuses[item.state]} ·{" "}
-                  {appointmentDate(item.created_at, locale)} ·{" "}
+                  {item.booked
+                    ? t("Booked via email link")
+                    : statuses[item.state]}{" "}
+                  · {appointmentDate(item.created_at, locale)} ·{" "}
                   {slotLabel(item.created_at, locale)}
                 </p>
               </li>

@@ -552,6 +552,7 @@ const portuguese: Record<string, string> = {
   "Send offer": "Enviar oferta",
   "Preview only. Email sending is disabled for this shop.":
     "Apenas pré-visualização. O envio de email está desativado neste espaço.",
+  "Booked via email link": "Marcação através de email",
   "Accepted by provider": "Aceite pelo fornecedor",
   "Rejected by provider": "Recusado pelo fornecedor",
   "Pending confirmation": "A aguardar confirmação",
