@@ -442,7 +442,7 @@ export type Database = {
           id: string
           marketing_consent: boolean
           recorded_at: string
-          recorded_by: string
+          recorded_by: string | null
           tenant_id: string
         }
         Insert: {
@@ -451,7 +451,7 @@ export type Database = {
           id?: string
           marketing_consent: boolean
           recorded_at?: string
-          recorded_by?: string
+          recorded_by?: string | null
           tenant_id: string
         }
         Update: {
@@ -460,7 +460,7 @@ export type Database = {
           id?: string
           marketing_consent?: boolean
           recorded_at?: string
-          recorded_by?: string
+          recorded_by?: string | null
           tenant_id?: string
         }
         Relationships: [
@@ -1654,6 +1654,28 @@ export type Database = {
       }
     }
     Functions: {
+      claim_recovery_email: {
+        Args: {
+          p_customer: string
+          p_hash: string
+          p_service: string
+          p_staff: string
+          p_start: string
+          p_tenant: string
+        }
+        Returns: Json
+      }
+      finish_recovery_email: {
+        Args: {
+          p_id: string
+          p_message: string
+          p_provider: string
+          p_state: string
+        }
+        Returns: undefined
+      }
+      recovery_email_history: { Args: { p_tenant: string }; Returns: Json }
+      unsubscribe_recovery_email: { Args: { p_hash: string }; Returns: undefined }
       empty_slots: {
         Args: { p_day: string; p_service: string; p_tenant: string }
         Returns: Json

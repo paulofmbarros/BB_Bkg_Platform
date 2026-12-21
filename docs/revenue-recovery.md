@@ -32,9 +32,17 @@ A waitlist request uses an existing retained customer profile, one active servic
 
 Matches are deterministic and explainable. A future cancelled appointment appears when its service and local date match the request and its staff member matches the optional preference. The released interval disappears when any non-cancelled appointment overlaps it. Noma does not use an opaque score, inferred customer preference or financial characteristic.
 
+## Manager-approved email offers
+
+Expand a recommended time, select **Preview email** beside one customer, review the shop-language message, confirm approval and select **Send offer**. Customers reply to the sender mailbox. There is no automatic broadcast or slot reservation. Demo shops and unconfigured environments allow previews only.
+
+The server checks the current recommendation and consent again under the scheduling lock and obtains the recipient from the shop's customer record. A change of email address clears marketing consent. An accepted, pending or uncertain email blocks another automated offer for the same customer and time, and any automated offer to that customer at the shop for 24 hours. Recorded manual cancellation contacts also block those sends. A rejected request can be retried after correction. The last ten attempts appear under **Recent email offers**. Check uncertain or interrupted attempts with the provider before taking further action. Acceptance does not establish inbox delivery. There is no bounce webhook or automatic retry.
+
+For one live pilot shop, set server-only `RECOVERY_EMAIL_TENANT` to its slug, `RECOVERY_EMAIL_FROM` to a verified, monitored sender address and `RESEND_API_KEY` to a sending key. Leave these unset in staging. The server requires `SUPABASE_SERVICE_ROLE_KEY` and an HTTPS `APP_ORIGIN` with no trailing slash. Keep the central `/unsubscribe` route accessible without sign-in. Exclude its query strings from logs. A GET displays a confirmation and a POST withdraws marketing consent for that business. The database stores only a hash of the random link token. A subsequent opt-in supersedes old links.
+
 ## Contact and booking attribution
 
-Noma prepares a message, but it does not send it. A manager must contact the customer through an approved external email channel and confirm the exact message sent. The recovery action preserves the consent evidence, cancelled source appointment, actor and timestamp.
+Managers can send an offer in Noma or record the exact message they sent through an external channel. Provider acceptance for a matching waitlisted cancellation automatically records the recovery action. The recovery action preserves the consent evidence, cancelled source appointment, actor and timestamp.
 
 After the customer accepts the exact time, the manager confirms that acceptance. The database reuses the existing tenant scheduling lock, current service price and duration, authoritative availability engine and idempotent owner-rebooking request. The new appointment is linked atomically to the recovery action and the waitlist request is closed as booked. If another booking has taken any part of the released interval, confirmation fails safely.
 
@@ -51,9 +59,9 @@ Cancelled or no-show recovery bookings do not count as completed recovered value
 
 Waitlist rows, recovery actions, opportunities and summary reporting are manager-only and tenant-scoped through RLS and authorized database transactions. Staff, other tenants, anonymous callers and platform support mode cannot read or mutate the workflow. All waitlist and recovery evidence changes are audited.
 
-Contact and booking attribution cover cancellations only. Noma does not yet send notifications, accept a customer booking directly from a message, capture fine-grained weekday/time preferences or prove incremental lift. The manager chooses whom to contact when several customers match one released time; after the first booking, all other matches for that interval disappear.
+Contact and booking attribution cover cancellations only. Noma does not yet accept a customer booking directly from a message, capture fine-grained weekday/time preferences or prove incremental lift. The manager chooses whom to contact when several customers match one released time; after the first booking, all other matches for that interval disappear.
 
-Before a live pilot, connect transactional email with delivery and unsubscribe handling, review the meaning of marketing consent for waitlist notifications, add trusted-edge abuse controls, and define an experiment or counterfactual for claims that revenue was truly recovered.
+Before a live pilot, verify real delivery, bounce handling and unsubscribe links, review the meaning of marketing consent for waitlist notifications, add trusted-edge abuse controls, and define an experiment or counterfactual for claims that revenue was truly recovered.
 
 ## Verification
 

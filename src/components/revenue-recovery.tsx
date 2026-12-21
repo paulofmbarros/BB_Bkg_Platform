@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import {
   bookRecovery,
+  sendRecoveryEmail,
   closeWaitlistEntry,
   createWaitlistEntry,
   recordRecoveryContact,
@@ -204,6 +205,49 @@ export function RecoveryBookingForm({
       </label>
       <FormNotice state={state} />
       <SubmitButton>{t("Book released time")}</SubmitButton>
+    </form>
+  );
+}
+
+export function RecoveryEmailForm({
+  slug,
+  slot,
+  message,
+  enabled,
+}: {
+  slug: string;
+  slot: { customer: string; staff: string; service: string; start: string };
+  message: string;
+  enabled: boolean;
+}) {
+  const t = useTranslations();
+  const [state, action] = useActionState(
+    sendRecoveryEmail.bind(null, slug, slot),
+    { ok: false, message: "" },
+  );
+  return (
+    <form action={action} className="customer-outreach-form">
+      <p>{message}</p>
+      <input type="hidden" name="preview" value={message} />
+      <p className="field-help">
+        {t(
+          "An unsubscribe link is included. This offer does not reserve the time.",
+        )}
+      </p>
+      <FormNotice state={state} />
+      {enabled ? (
+        !state.ok && (
+          <>
+            <label className="customer-link-ack">
+              <input type="checkbox" name="approve" required />
+              {t("I approve sending this email now.")}
+            </label>
+            <SubmitButton>{t("Send offer")}</SubmitButton>
+          </>
+        )
+      ) : (
+        <p>{t("Preview only. Email sending is disabled for this shop.")}</p>
+      )}
     </form>
   );
 }

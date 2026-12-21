@@ -11,11 +11,13 @@ import {
 import { Modal } from "@/components/ui";
 import {
   CloseWaitlistForm,
+  RecoveryEmailForm,
   RecoveryBookingForm,
   RecoveryContactForm,
   WaitlistForm,
 } from "@/components/revenue-recovery";
 import { appointmentDate, slotLabel } from "@/modules/bookings/types";
+import { emailConfig, offerMessage } from "@/modules/revenue-recovery/email";
 import { getRevenueRecovery } from "@/modules/revenue-recovery/queries";
 import { money } from "@/lib/format";
 import { localeOrEnglish, translator } from "@/i18n/locales";
@@ -36,7 +38,15 @@ export default async function RevenueRecovery({
   const locale = localeOrEnglish(result.tenant.workspace_locale);
   const t = translator(locale);
 
+  const emailEnabled = !!emailConfig(slug, result.tenant.is_demo);
+  const statuses = {
+    accepted: t("Accepted by provider"),
+    failed: t("Rejected by provider"),
+    pending: t("Pending confirmation"),
+    unknown: t("Check provider status"),
+  };
   function recommendations(slot: (typeof released)[number]) {
+    const member = result.staff.find((item) => item.id === slot.staff_id);
     return (
       <details className="customer-matches">
         <summary>
@@ -78,6 +88,32 @@ export default async function RevenueRecovery({
                         ? `Intervalo habitual de ${match.cadence} dias. Na data escolhida terão passado ${match.elapsed} dias desde a última visita.`
                         : `Usually visits every ${match.cadence} days. At this slot, ${match.elapsed} days since the last visit.`}
                     </p>
+                  )}
+                  {member && service && (
+                    <Modal
+                      label={t("Preview email")}
+                      title={
+                        t("Offer appointment to") + " " + match.display_name
+                      }
+                    >
+                      <RecoveryEmailForm
+                        slug={slug}
+                        enabled={emailEnabled}
+                        slot={{
+                          customer: match.id,
+                          staff: member.id,
+                          service: service.id,
+                          start: slot.starts_at,
+                        }}
+                        message={offerMessage(
+                          result.tenant.name,
+                          service.name,
+                          member.display_name,
+                          slot.starts_at,
+                          localeOrEnglish(result.tenant.public_locale),
+                        )}
+                      />
+                    </Modal>
                   )}
                 </li>
               );
@@ -150,7 +186,7 @@ export default async function RevenueRecovery({
 
       <p className="field-help opportunity-guidance">
         {t(
-          "Select a time to see up to three customers with email consent and no upcoming booking. Points reflect waitlist requests and visit patterns, not booking probability. Open a profile to review contact details. Noma does not send messages.",
+          "Select a time to see up to three customers with email consent and no upcoming booking. Points reflect waitlist requests and visit patterns, not booking probability. Preview an email offer before sending.",
         )}
       </p>
 
@@ -250,6 +286,36 @@ export default async function RevenueRecovery({
           <p>{t("Add an active service to check availability.")}</p>
         )}
       </section>
+
+      {result.history.length > 0 && (
+        <section
+          className="panel empty-capacity"
+          aria-label={t("Recent email offers")}
+        >
+          <h2>{t("Recent email offers")}</h2>
+          <p>
+            {t("Provider acceptance does not confirm delivery or a booking.")}
+          </p>
+          <ul>
+            {result.history.map((item) => (
+              <li key={item.id}>
+                <strong>
+                  {item.display_name} · {item.service}
+                </strong>
+                <p>
+                  {appointmentDate(item.starts_at, locale)} ·{" "}
+                  {slotLabel(item.starts_at, locale)}
+                </p>
+                <p>
+                  {statuses[item.state]} ·{" "}
+                  {appointmentDate(item.created_at, locale)} ·{" "}
+                  {slotLabel(item.created_at, locale)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="recovery-section-heading">
         <div>

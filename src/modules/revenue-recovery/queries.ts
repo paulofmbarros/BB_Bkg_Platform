@@ -24,6 +24,7 @@ export async function getRevenueRecovery(
     services,
     staff,
     assignments,
+    history,
     summary,
   ] = await Promise.all([
     context.db
@@ -63,6 +64,7 @@ export async function getRevenueRecovery(
       .from("staff_services")
       .select("staff_id,service_id")
       .eq("tenant_id", context.tenant.id),
+    context.db.rpc("recovery_email_history", { p_tenant: context.tenant.id }),
     context.db.rpc("revenue_recovery_summary", {
       p_tenant: context.tenant.id,
     }),
@@ -75,6 +77,7 @@ export async function getRevenueRecovery(
     services,
     staff,
     assignments,
+    history,
     summary,
   ]) {
     if (result.error)
@@ -132,6 +135,17 @@ export async function getRevenueRecovery(
         .data!.filter((assignment) => assignment.staff_id === member.id)
         .map((assignment) => assignment.service_id),
     })),
+    history: z
+      .object({
+        id: z.uuid(),
+        display_name: z.string(),
+        service: z.string(),
+        starts_at: z.string(),
+        created_at: z.string(),
+        state: z.enum(["accepted", "failed", "pending", "unknown"]),
+      })
+      .array()
+      .parse(history.data),
     summary: recoverySummarySchema.parse(summary.data),
   };
 }
