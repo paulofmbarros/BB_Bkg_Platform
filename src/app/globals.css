@@ -4537,3 +4537,126 @@ textarea {
 .offer-review .shop-button {
   margin-top: 6px;
 }
+
+.recovery-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  font-size: 14px;
+}
+.recovery-dashboard header,
+.recovery-dashboard form,
+.recovery-dashboard dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.recovery-dashboard header {
+  justify-content: space-between;
+}
+.recovery-dashboard form {
+  align-items: end;
+}
+.recovery-dashboard .field {
+  min-width: 0;
+}
+.recovery-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.recovery-metrics article {
+  padding: 20px;
+  background: var(--paper);
+  border-radius: 14px;
+}
+.recovery-metrics article:first-child {
+  background: var(--green);
+  color: white;
+}
+.recovery-metrics strong {
+  display: block;
+  margin: 10px 0;
+  font:
+    600 30px "Manrope",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.recovery-metrics article:first-child p {
+  color: white;
+}
+.recovery-metrics p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.recovery-dashboard dl {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.recovery-dashboard dl div {
+  flex: 1 1 105px;
+}
+.recovery-dashboard dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.recovery-dashboard dd {
+  font-size: 21px;
+  font-weight: 600;
+  margin: 4px 0 0;
+}
+.recovery-dashboard summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.recovery-dashboard table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.recovery-dashboard th,
+.recovery-dashboard td {
+  text-align: left;
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.recovery-dashboard th:first-child {
+  width: 18%;
+}
+.recovery-dashboard td span,
+.recovery-dashboard td i {
+  display: block;
+  height: 5px;
+  border-radius: 4px;
+  background: var(--line);
+  margin-top: 5px;
+}
+.recovery-dashboard td i {
+  background: var(--green);
+}
+.recovery-dashboard td:nth-child(3) i {
+  background: #94702c;
+}
+.recovery-dashboard td:nth-child(4) i {
+  background: #49688a;
+}
+.recovery-ledger-title {
+  margin: 28px 0 14px;
+  font-size: 18px;
+}
+@media (max-width: 720px) {
+  .recovery-metrics {
+    grid-template-columns: 1fr;
+  }
+  .recovery-dashboard table {
+    font-size: 12px;
+  }
+  .recovery-dashboard td,
+  .recovery-dashboard th {
+    padding: 8px 2px;
+  }
+}

@@ -1,3 +1,4 @@
+import { RecoveryDashboard } from "@/components/recovery-dashboard";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import {
@@ -27,6 +28,7 @@ export default async function RevenueRecovery({
   searchParams,
 }: {
   searchParams: Promise<{
+    month?: string | string[];
     day?: string | string[];
     service?: string | string[];
   }>;
@@ -151,6 +153,17 @@ export default async function RevenueRecovery({
         </Modal>
       </div>
 
+      <RecoveryDashboard
+        data={result.dashboard}
+        locale={locale}
+        day={day}
+        service={service?.id}
+      />
+      <h2 className="recovery-ledger-title">
+        {locale === "pt"
+          ? "Cancelamentos · vagas atuais e histórico total"
+          : "Cancellations · current openings and all-time activity"}
+      </h2>
       <section className="panel opportunity-summary" aria-label={t("Summary")}>
         <div>
           <CalendarClock size={20} />
@@ -171,17 +184,7 @@ export default async function RevenueRecovery({
           <CalendarCheck size={20} />
           <span>{t("Appointments attributed")}</span>
           <strong>{result.summary.bookings_attributed}</strong>
-          <small>
-            {money(result.summary.booked_service_value_minor, locale)}{" "}
-            {t("booked service value")}
-          </small>
         </div>
-        <p>
-          {t(
-            "Recovered value counts only attributed appointments that were completed.",
-          )}{" "}
-          {money(result.summary.completed_recovered_value_minor, locale)}.
-        </p>
       </section>
 
       <p className="field-help opportunity-guidance">
@@ -195,6 +198,11 @@ export default async function RevenueRecovery({
         {service ? (
           <>
             <form method="get" key={day + service.id}>
+              <input
+                type="hidden"
+                name="month"
+                value={result.dashboard[0].month}
+              />
               <label className="field">
                 {t("Service")}
                 <select name="service" defaultValue={service.id}>

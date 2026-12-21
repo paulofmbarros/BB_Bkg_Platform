@@ -56,20 +56,21 @@ Managers can send an offer in Noma or record the exact message they sent through
 
 For a reply by email, the manager confirms the customer accepted the exact time. The database reuses the existing tenant scheduling lock, current service price and duration, authoritative availability engine and idempotent owner-rebooking request. The new appointment is linked atomically to the recovery action and the waitlist request is closed as booked. If another booking has taken any part of the released interval, confirmation fails safely.
 
-## Reporting definition
+## Monthly results
 
-The dashboard separates:
+Select **Appointment month** and **View month** to compare that month with the five preceding calendar months. The default is the current month in Lisbon. Bars share one scale across all six months and three categories. The appointment date determines the month, including for deposits. Later refunds, outcome corrections and rescheduling can change earlier figures.
 
-- **Booked service value:** the current quoted value of appointments attributed to a waitlist recovery action. It is not collected revenue.
-- **Completed recovered value:** the quoted value of those attributed appointments only after they are marked completed. It remains service value rather than payment evidence.
+- **Recovered value** counts the quoted price of completed appointments matching the exact time, service and staff member offered through cancellation recovery or an empty-slot email. An appointment linked to both a waitlist and an email counts once.
+- **Protected value** uses the shop-wide protection ledger. Only paid deposits retained after a no-show or late cancellation count, net of refunds. The deposit count can include appointments outside the outreach workflow.
+- **Influenced value** counts the quoted price of other completed appointments linked to retention outreach or a recovery offer that moved to another slot. A recovered visit cannot also be influenced.
 
-Cancelled or no-show recovery bookings do not count as completed recovered value. Open matches and recorded contacts are operational counts, not revenue.
+Attributed bookings include all outcomes of linked appointments. Confirmed value is displayed separately until completion. A cancelled or missed visit contributes no service value. Quoted prices are not evidence of payment or incremental revenue. The cancellation queue below the report shows current openings and matches alongside lifetime contact and booking counts. The separate availability scan estimates future capacity and never contributes to monthly totals.
 
 ## Security and deliberate limits
 
 Waitlist rows, recovery actions, opportunities and summary reporting are manager-only and tenant-scoped through RLS and authorized database transactions. Staff, other tenants, anonymous callers and platform support mode cannot read or mutate the workflow. All waitlist and recovery evidence changes are audited.
 
-Revenue attribution covers waitlisted cancellations only. Noma does not yet capture fine-grained weekday/time preferences or prove incremental lift. The manager chooses whom to contact when several customers match one released time; after the first booking, all other matches for that interval disappear.
+Noma does not yet capture fine-grained weekday/time preferences or prove incremental lift. The manager chooses whom to contact when several customers match one released time; after the first booking, all other matches for that interval disappear.
 
 Before a live pilot, verify real delivery, bounce handling and unsubscribe links, review the meaning of marketing consent for waitlist notifications, add trusted-edge abuse controls, and define an experiment or counterfactual for claims that revenue was truly recovered.
 

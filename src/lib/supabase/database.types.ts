@@ -1687,6 +1687,10 @@ export type Database = {
         }
         Returns: Json
       }
+      recovery_dashboard: {
+        Args: { p_month: string; p_tenant: string }
+        Returns: Json
+      }
       recovery_email_history: { Args: { p_tenant: string }; Returns: Json }
       unsubscribe_recovery_email: { Args: { p_hash: string }; Returns: undefined }
       empty_slots: {

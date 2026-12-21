@@ -6,17 +6,28 @@ import { notFound } from "next/navigation";
 import { requireTenant } from "@/modules/tenancy/context";
 import {
   customerMatchSchema,
+  dashboardSchema,
   recoveryOpportunitySchema,
   recoverySummarySchema,
 } from "./model";
 
 export async function getRevenueRecovery(
   slug: string,
-  filters: { day?: string | string[]; service?: string | string[] } = {},
+  filters: {
+    month?: string | string[];
+    day?: string | string[];
+    service?: string | string[];
+  } = {},
 ) {
   const context = await requireTenant(slug);
   if (context.supportMode || context.role === "staff") notFound();
 
+  const today = shopDate();
+  const month =
+    typeof filters.month === "string" &&
+    /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(filters.month)
+      ? filters.month
+      : today.slice(0, 7);
   const [
     opportunities,
     waitlist,
@@ -25,6 +36,7 @@ export async function getRevenueRecovery(
     staff,
     assignments,
     history,
+    dashboard,
     summary,
   ] = await Promise.all([
     context.db
@@ -65,6 +77,10 @@ export async function getRevenueRecovery(
       .select("staff_id,service_id")
       .eq("tenant_id", context.tenant.id),
     context.db.rpc("recovery_email_history", { p_tenant: context.tenant.id }),
+    context.db.rpc("recovery_dashboard", {
+      p_tenant: context.tenant.id,
+      p_month: month + "-01",
+    }),
     context.db.rpc("revenue_recovery_summary", {
       p_tenant: context.tenant.id,
     }),
@@ -78,13 +94,13 @@ export async function getRevenueRecovery(
     staff,
     assignments,
     history,
+    dashboard,
     summary,
   ]) {
     if (result.error)
       throw new Error("Could not load revenue recovery. Please try again.");
   }
 
-  const today = shopDate();
   const lastDay = addDays(today, 90);
   const requested = z.iso.date().safeParse(filters.day).data;
   const day =
@@ -112,6 +128,7 @@ export async function getRevenueRecovery(
 
   return {
     ...context,
+    dashboard: dashboardSchema.parse(dashboard.data),
     capacity: {
       today,
       lastDay,

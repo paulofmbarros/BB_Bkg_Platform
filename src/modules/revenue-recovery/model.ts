@@ -49,3 +49,24 @@ export const customerMatchSchema = z.object({
   usual_day: z.boolean(),
   usual_time: z.boolean(),
 });
+
+const metric = z.number().int().nonnegative();
+export const dashboardSchema = z
+  .array(
+    z.object({
+      month: z.string().regex(/^\d{4}-\d{2}$/),
+      bookings: metric,
+      pending: metric,
+      completed: metric,
+      cancelled: metric,
+      no_shows: metric,
+      filled: metric,
+      retained: metric,
+      pending_value: metric,
+      recovered: metric,
+      influenced: metric,
+      protected: metric,
+    }),
+  )
+  .length(6);
+export type RecoveryDashboardData = z.infer<typeof dashboardSchema>;

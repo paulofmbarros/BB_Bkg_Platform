@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(37);
 select ok(not has_function_privilege('anon','public.claim_recovery_email(uuid,uuid,uuid,uuid,timestamptz,text)','EXECUTE'),'Anonymous requests cannot claim offers');
 select ok(not has_function_privilege('authenticated','public.finish_recovery_email(uuid,text,text,text)','EXECUTE'),'Managers cannot forge provider acceptance');
 select ok(not has_table_privilege('authenticated','private.recovery_emails','SELECT'),'Token hashes remain private');
@@ -79,5 +79,23 @@ select is((select count(*)::int from public.customer_consent_events join fixture
 select public.set_customer_marketing_consent(tid,cid,3,true,true) from fixture;
 update public.customers set email='new-address@example.test' from fixture where id=cid;
 select is((select marketing_consent from public.customers join fixture on id=cid),false,'Changed email needs fresh consent');
+-- A self-service cancellation is linked through both email and waitlist.
+select ok(not has_function_privilege('anon','public.recovery_dashboard(uuid,date)','EXECUTE'),'Guest dashboard access denied');
+create temp view monthly as select public.recovery_dashboard(tid,day) as report from opening;
+select is(jsonb_array_length(report),6,'Six calendar months including empty months') from monthly;
+select is(report->0->>'pending','1','One booking despite two attribution paths') from monthly;
+select is(report->0->>'recovered','0','Pending value is not recovered') from monthly;
+update public.appointments set status='completed' where id in (select booked_id from private.recovery_emails where unsubscribe_hash=repeat('d',64));
+select is((report->0->>'recovered')::int,(quote->>'price')::int,'Completed exact slot counted once') from monthly,review;
+savepoint moved;
+update public.appointments set starts_at=starts_at+interval '1 minute',ends_at=ends_at+interval '1 minute',blocked_until=blocked_until+interval '1 minute'
+where id in (select booked_id from private.recovery_emails where unsubscribe_hash=repeat('d',64));
+select ok((report->0->>'influenced')::int=(quote->>'price')::int and report->0->>'recovered'='0','Moved service is influenced only') from monthly,review;
+rollback to moved;
+update public.appointments set status='no_show' where id in (select booked_id from private.recovery_emails where unsubscribe_hash=repeat('d',64));
+insert into public.appointment_deposit_payments(tenant_id,appointment_id,provider,provider_reference,status,amount_minor,refunded_minor,paid_at,refunded_at)
+select tenant_id,booked_id,'manual',gen_random_uuid()::text,'refunded',1000,350,now(),now() from private.recovery_emails where unsubscribe_hash=repeat('d',64);
+select ok(report->0->>'protected'='650' and report->0->>'recovered'='0' and report->0->>'no_shows'='1','Only retained deposit survives a no-show') from monthly;
+select throws_ok($$select public.recovery_dashboard('22222222-2222-4222-8222-222222222222',current_date)$$,'42501','Not authorized','Other shops are isolated');
 select * from finish();
 rollback;

@@ -60,6 +60,21 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
     ).toEqual([]);
     if (path.endsWith("/revenue-recovery")) {
       const capacity = page.getByRole("region", { name: "Empty slots" });
+      const dashboard = page.getByRole("region", { name: "Monthly results" });
+      await expect(dashboard.locator("tbody tr")).toHaveCount(6);
+      await dashboard.getByLabel("Appointment month").fill("2025-11");
+      await dashboard.getByRole("button", { name: "View month" }).click();
+      await expect(page).toHaveURL(/month=2025-11/);
+      await expect(
+        dashboard.getByRole("heading", { name: /Nov 2025/ }),
+      ).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.setViewportSize({ width: 1440, height: 1000 });
       const date = capacity.getByLabel("Date");
       const lastDay = await date.getAttribute("max");
       await date.fill(lastDay!);
@@ -68,6 +83,9 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
         .click();
       await expect(page).toHaveURL(new RegExp("day=" + lastDay));
       await expect(date).toHaveValue(lastDay!);
+      await expect(dashboard.getByLabel("Appointment month")).toHaveValue(
+        "2025-11",
+      );
       await expect(
         capacity.getByText(
           /potential service value|No empty slots for this service and date/,
