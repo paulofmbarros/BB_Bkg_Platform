@@ -25,6 +25,17 @@ let other: SupabaseClient;
 let start = "";
 let serviceRow: { price_minor: number; duration_minutes: number };
 
+type EmptySlot = { staff_id: string; starts_at: string; blocked_until: string };
+async function emptySlots(day: string) {
+  const { data, error } = await owner.rpc("empty_slots", {
+    p_tenant: tenant,
+    p_service: service,
+    p_day: day,
+  });
+  expect(error).toBeNull();
+  return (data as EmptySlot[]).filter((slot) => slot.staff_id === staffId);
+}
+
 beforeAll(async () => {
   if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname))
     throw new Error("Local only");
@@ -79,15 +90,10 @@ beforeAll(async () => {
       .eq("id", service)
       .single()
   ).data!;
-  for (let day = 3; day < 12; day++) {
-    const slots = await owner.rpc("owner_booking_slots", {
-      p_tenant: tenant,
-      p_service: service,
-      p_staff: staffId,
-      p_day: addDays(shopDate(), day),
-    });
-    if (slots.data?.length) {
-      start = slots.data.at(-1).starts_at;
+  for (let day = 30; day < 40; day++) {
+    const slots = await emptySlots(addDays(shopDate(), day));
+    if (slots.length) {
+      start = slots.at(-1)!.starts_at;
       break;
     }
   }
@@ -106,6 +112,11 @@ beforeAll(async () => {
   });
   expect(source.error).toBeNull();
   appointments.push(source.data!);
+  expect(
+    (await emptySlots(shopDate(new Date(start)))).some(
+      (slot) => slot.starts_at === start,
+    ),
+  ).toBe(false);
   expect(
     (
       await owner.rpc("owner_booking_change", {
@@ -135,6 +146,30 @@ afterAll(async () => {
     .from("customers")
     .delete()
     .in("id", [targetCustomer, sourceCustomer]);
+});
+
+it("separates released time from bookable, non-overlapping capacity", async () => {
+  const day = shopDate(new Date(start));
+  const args = { p_tenant: tenant, p_service: service, p_day: day };
+  for (const db of [staff, other, client()])
+    expect((await db.rpc("empty_slots", args)).error?.code).toBe("42501");
+  const { data: available, error } = await owner.rpc("owner_booking_slots", {
+    ...args,
+    p_staff: staffId,
+  });
+  expect(error).toBeNull();
+  const starts = available.map((slot: { starts_at: string }) => slot.starts_at);
+  expect(starts).toContain(start);
+  const detected = await emptySlots(day);
+  expect(detected.map((slot) => slot.starts_at)).not.toContain(start);
+  for (const [index, slot] of detected.entries()) {
+    expect(starts).toContain(slot.starts_at);
+    if (index)
+      expect(Date.parse(slot.starts_at)).toBeGreaterThanOrEqual(
+        Date.parse(detected[index - 1].blocked_until),
+      );
+  }
+  expect(await emptySlots(addDays(shopDate(), 91))).toEqual([]);
 });
 
 it("matches a cancelled slot and attributes an exact-slot recovery booking", async () => {

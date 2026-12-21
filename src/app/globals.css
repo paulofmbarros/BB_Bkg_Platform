@@ -4477,3 +4477,35 @@ textarea {
     flex-direction: column;
   }
 }
+
+.empty-capacity {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+.empty-capacity form,
+.empty-capacity ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.empty-capacity .field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.empty-capacity summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.empty-capacity ul {
+  list-style: none;
+  padding: 0;
+  margin-top: 10px;
+}
+.empty-capacity li {
+  background: var(--paper);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}

@@ -21,11 +21,17 @@ import { localeOrEnglish, translator } from "@/i18n/locales";
 
 export default async function RevenueRecovery({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{
+    day?: string | string[];
+    service?: string | string[];
+  }>;
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const result = await getRevenueRecovery(slug);
+  const result = await getRevenueRecovery(slug, await searchParams);
+  const { today, lastDay, day, service, slots } = result.capacity;
   const locale = localeOrEnglish(result.tenant.workspace_locale);
   const t = translator(locale);
 
@@ -94,6 +100,92 @@ export default async function RevenueRecovery({
           "Noma does not send messages. Matches require recorded email consent and use only the requested service, date window and optional team preference.",
         )}
       </p>
+
+      <section className="panel empty-capacity" aria-label={t("Empty slots")}>
+        <h2>{t("Empty slots")}</h2>
+        {service ? (
+          <>
+            <form method="get" key={day + service.id}>
+              <label className="field">
+                {t("Service")}
+                <select name="service" defaultValue={service.id}>
+                  {result.services.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                {t("Date")}
+                <input
+                  name="day"
+                  type="date"
+                  required
+                  min={today}
+                  max={lastDay}
+                  defaultValue={day}
+                />
+              </label>
+              <button type="submit" className="button primary">
+                {t("Check availability")}
+              </button>
+            </form>
+            <p className="field-help">
+              {t(
+                "One possible schedule, including cleanup time. Cancelled slots are excluded. Potential value assumes every slot fills at the current price.",
+              )}
+            </p>
+            {!slots ? (
+              <p role="alert">
+                {t("Could not check availability. Please try again.")}
+              </p>
+            ) : slots.length === 0 ? (
+              <p>{t("No empty slots for this service and date.")}</p>
+            ) : (
+              <>
+                <h3>
+                  {service.name} · {appointmentDate(slots[0].starts_at, locale)}
+                </h3>
+                <p>
+                  {t("Empty slots")} · {slots.length} ·{" "}
+                  <strong>
+                    {money(slots.length * service.price_minor, locale)}
+                  </strong>{" "}
+                  {t("potential service value")}
+                </p>
+                {result.staff.map((member) => {
+                  const times = slots.filter(
+                    (slot) => slot.staff_id === member.id,
+                  );
+                  return times.length ? (
+                    <details key={member.id} open>
+                      <summary>
+                        {member.display_name} ({times.length})
+                      </summary>
+                      <ul>
+                        {times.map((slot) => (
+                          <li key={slot.starts_at}>
+                            <time dateTime={slot.starts_at}>
+                              {slotLabel(slot.starts_at, locale)}
+                            </time>{" "}
+                            –{" "}
+                            <time dateTime={slot.ends_at}>
+                              {slotLabel(slot.ends_at, locale)}
+                            </time>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null;
+                })}
+              </>
+            )}
+          </>
+        ) : (
+          <p>{t("Add an active service to check availability.")}</p>
+        )}
+      </section>
 
       <div className="recovery-section-heading">
         <div>
