@@ -347,51 +347,67 @@ export function HoursEditor({
             {row.enabled ? (
               <>
                 <div className="time-range">
-                  <input
-                    aria-label={`${weekdayNames[locale][row.weekday]} ${t("opening time")}`}
-                    type="time"
-                    required
-                    disabled={readOnly}
-                    value={row.start_time}
-                    onChange={(e) =>
-                      update(row.weekday, "start_time", e.target.value)
-                    }
-                  />
+                  <label>
+                    <span>{t("opening time")}</span>
+                    <input
+                      aria-label={`${weekdayNames[locale][row.weekday]} ${t("opening time")}`}
+                      type="time"
+                      required
+                      disabled={readOnly}
+                      value={row.start_time}
+                      onChange={(e) =>
+                        update(row.weekday, "start_time", e.target.value)
+                      }
+                    />
+                  </label>
                   <span>–</span>
-                  <input
-                    aria-label={`${weekdayNames[locale][row.weekday]} ${t("closing time")}`}
-                    type="time"
-                    required
-                    disabled={readOnly}
-                    value={row.end_time}
-                    onChange={(e) =>
-                      update(row.weekday, "end_time", e.target.value)
-                    }
-                  />
+                  <label>
+                    <span>{t("closing time")}</span>
+                    <input
+                      aria-label={`${weekdayNames[locale][row.weekday]} ${t("closing time")}`}
+                      type="time"
+                      required
+                      disabled={readOnly}
+                      value={row.end_time}
+                      onChange={(e) =>
+                        update(row.weekday, "end_time", e.target.value)
+                      }
+                    />
+                  </label>
                 </div>
                 <div
                   className="time-range"
                   data-label={locale === "pt" ? "Pausa" : "Break"}
                 >
-                  <input
-                    aria-label={`${weekdayNames[locale][row.weekday]} ${t("break start")}`}
-                    type="time"
-                    disabled={readOnly}
-                    value={row.break_start ?? ""}
-                    onChange={(e) =>
-                      update(row.weekday, "break_start", e.target.value || null)
-                    }
-                  />
+                  <label>
+                    <span>{t("break start")}</span>
+                    <input
+                      aria-label={`${weekdayNames[locale][row.weekday]} ${t("break start")}`}
+                      type="time"
+                      disabled={readOnly}
+                      value={row.break_start ?? ""}
+                      onChange={(e) =>
+                        update(
+                          row.weekday,
+                          "break_start",
+                          e.target.value || null,
+                        )
+                      }
+                    />
+                  </label>
                   <span>–</span>
-                  <input
-                    aria-label={`${weekdayNames[locale][row.weekday]} ${t("break end")}`}
-                    type="time"
-                    disabled={readOnly}
-                    value={row.break_end ?? ""}
-                    onChange={(e) =>
-                      update(row.weekday, "break_end", e.target.value || null)
-                    }
-                  />
+                  <label>
+                    <span>{t("break end")}</span>
+                    <input
+                      aria-label={`${weekdayNames[locale][row.weekday]} ${t("break end")}`}
+                      type="time"
+                      disabled={readOnly}
+                      value={row.break_end ?? ""}
+                      onChange={(e) =>
+                        update(row.weekday, "break_end", e.target.value || null)
+                      }
+                    />
+                  </label>
                 </div>
               </>
             ) : (

@@ -282,3 +282,36 @@
 .time-group .time-slot small {
   padding-inline: var(--space-1);
 }
+
+/* Native 12-hour pickers need space for the meridiem and clock button. */
+@media (max-width: 420px) {
+  .hours-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hours-row .time-range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .hours-row .time-range > span {
+    display: none;
+  }
+  .hours-row .time-range label {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-caption);
+  }
+  .hours-row .time-range:last-child::before {
+    content: none;
+  }
+}
+.time-range > label {
+  flex: 1;
+  min-width: 0;
+}
+@media (min-width: 421px) {
+  .time-range > label > span {
+    display: none;
+  }
+}

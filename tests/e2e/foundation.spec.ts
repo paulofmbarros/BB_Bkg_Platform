@@ -497,3 +497,30 @@ test("empty calendar preserves the barber and recovery filters preserve the date
     page.getByRole("button", { name: "Record outreach" }),
   ).toHaveCount(0);
 });
+
+test.describe("12-hour schedule controls", () => {
+  test.use({ locale: "en-US", viewport: { width: 320, height: 844 } });
+  test("opening and break times fit the schedule panel", async ({ page }) => {
+    await login(page);
+    await page.goto("/workspace/porto-gentlemen/hours");
+    const fields = page.locator(".time-range input");
+    await expect(fields.first()).toBeVisible();
+    for (const width of [320, 390, 421, 700, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(
+        await fields.evaluateAll((inputs) =>
+          inputs.every((input) => {
+            const bounds = input.getBoundingClientRect();
+            const panel = input.closest(".panel")!.getBoundingClientRect();
+            return (
+              bounds.left >= panel.left &&
+              bounds.right <= panel.right &&
+              bounds.right <= innerWidth
+            );
+          }),
+        ),
+        String(width),
+      ).toBe(true);
+    }
+  });
+});
