@@ -1,7 +1,8 @@
 "use client";
+import { Notice } from "@/components/feedback";
 import { useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { Check, LoaderCircle, X } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 import type { ActionResult } from "@/modules/businesses/actions";
 import { useTranslations } from "@/i18n/provider";
 
@@ -15,8 +16,15 @@ export function SubmitButton({
   const { pending } = useFormStatus();
   const t = useTranslations();
   return (
-    <button className={className} type="submit" disabled={pending}>
-      {pending ? <LoaderCircle size={16} className="spin" /> : null}
+    <button
+      className={className}
+      type="submit"
+      disabled={pending}
+      aria-busy={pending}
+    >
+      {pending ? (
+        <LoaderCircle aria-hidden="true" size={16} className="spin" />
+      ) : null}
       {pending ? t("Saving…") : children}
     </button>
   );
@@ -24,14 +32,7 @@ export function SubmitButton({
 export function FormNotice({ state }: { state: ActionResult }) {
   const t = useTranslations();
   if (!state.message) return null;
-  return (
-    <p
-      role={state.ok ? "status" : "alert"}
-      className={`notice ${state.ok ? "success" : "failure"}`}
-    >
-      {state.ok && <Check size={16} />} {t(state.message)}
-    </p>
-  );
+  return <Notice ok={state.ok}>{t(state.message)}</Notice>;
 }
 export function Modal({
   label,
@@ -50,7 +51,12 @@ export function Modal({
   const t = useTranslations();
   return (
     <>
-      <button className={className} onClick={() => ref.current?.showModal()}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        className={className}
+        onClick={() => ref.current?.showModal()}
+      >
         {icon}
         {label}
       </button>

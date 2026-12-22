@@ -231,6 +231,7 @@ Mobile workspace navigation now uses a modal drawer with a single close button, 
 
 This roadmap is the product and validation source of truth. Detailed implementation boundaries and verification remain in the technical handoffs:
 
+- [Phase 5.5 design system standardization](design-system.md)
 - [Architecture decisions](architecture.md)
 - [Phase 1 foundation handoff](phase-1.md)
 - [Booking and calendar handoff](phase-2.md)

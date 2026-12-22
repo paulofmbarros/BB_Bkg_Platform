@@ -338,7 +338,10 @@ export function HoursEditor({
                     }
                   />
                 </div>
-                <div className="time-range">
+                <div
+                  className="time-range"
+                  data-label={locale === "pt" ? "Pausa" : "Break"}
+                >
                   <input
                     aria-label={`${weekdayNames[locale][row.weekday]} ${t("break start")}`}
                     type="time"

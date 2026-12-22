@@ -1,0 +1,71 @@
+/* Shared defaults. Public shop containers override --shop-* through shopTheme. */
+:root {
+  --ink: #202a26;
+  --muted: #5e6957;
+  --green: #254b3f;
+  --green-dark: #193c31;
+  --paper: #f6f7f3;
+  --line: #e6e9e1;
+  --cream: #efe9d6;
+  --accent: #a6b990;
+  --surface: #fff;
+  --surface-strong: #eaf0e5;
+  --control-border: #798579;
+  --focus: var(--green-dark);
+  --success: #28563b;
+  --success-bg: #e4efe7;
+  --warning: #704b0b;
+  --warning-bg: #fff4d8;
+  --danger: #8c2e20;
+  --danger-bg: #fae5e1;
+  --neutral-bg: #efefeb;
+  --chart-protected: #94702c;
+  --chart-influenced: #49688a;
+  --chart-low: #e0eddb;
+  --chart-mid: #b4d5b9;
+  --chart-high: #80b397;
+  --font-body: "DM Sans", sans-serif;
+  --font-heading: "Manrope", sans-serif;
+  --font-editorial: Georgia, serif;
+  --text-caption: 0.75rem;
+  --text-small: 0.8125rem;
+  --text-label: 0.875rem;
+  --text-body: 0.9375rem;
+  --text-input: 1rem;
+  --text-subheading: 1.0625rem;
+  --text-heading: 1.1875rem;
+  --text-title: 2.125rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-small: 6px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-dialog: 16px;
+  --control-size: 44px;
+  --panel-padding: var(--space-6);
+  --motion-fast: 150ms;
+  --shadow-dialog: 0 25px 100px #15291e40;
+  --shop-surface: var(--paper);
+  --shop-surface-strong: var(--surface-strong);
+  --shop-ink: var(--ink);
+  --shop-muted: var(--muted);
+  --shop-accent-text: var(--green-dark);
+  --shop-accent: var(--green);
+  --shop-on-accent: var(--surface);
+  --shop-border: var(--line);
+}
+@media (max-width: 960px) {
+  :root {
+    --panel-padding: var(--space-5);
+  }
+}
+@media (max-width: 700px) {
+  :root {
+    --panel-padding: var(--space-4);
+  }
+}

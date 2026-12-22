@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/feedback";
 import { WorkspaceLink as Link } from "@/components/workspace-link";
 import { z } from "zod";
 import { CalendarDays, ArrowLeft, ArrowRight, Plus } from "lucide-react";
@@ -147,12 +148,11 @@ export default async function Calendar({
         aria-label={t("Appointments for selected day")}
       >
         {appointments.length === 0 ? (
-          <div className="panel calendar-empty">
-            <CalendarDays size={34} />
+          <EmptyState icon={CalendarDays}>
             <h2>{t("A little room in the day.")}</h2>
             <p>{t("No appointments for this date and barber.")}</p>
             <p>{t("New bookings will appear here once confirmed.")}</p>
-          </div>
+          </EmptyState>
         ) : (
           appointments.map((a) => (
             <article

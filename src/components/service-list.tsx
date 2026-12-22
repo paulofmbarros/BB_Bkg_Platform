@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/feedback";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -177,8 +178,7 @@ export function ServiceList({
         ))}
       </div>
       {!filtered.length && (
-        <div className="panel empty-state">
-          <Scissors />
+        <EmptyState icon={Scissors}>
           <h2>
             {status === "archived" && category === "All services" && !search
               ? t("No archived services")
@@ -193,7 +193,7 @@ export function ServiceList({
                   )
                 : t("Add the first service to your menu.")}
           </p>
-        </div>
+        </EmptyState>
       )}
       {canEdit && (
         <div className="inline-add">
