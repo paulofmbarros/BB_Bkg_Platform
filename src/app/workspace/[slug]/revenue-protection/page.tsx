@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/feedback";
 import {
   BellRing,
   CreditCard,
@@ -7,6 +8,7 @@ import {
 } from "lucide-react";
 import {
   ProtectionPolicyForm,
+  PolicyPanel,
   RecordDepositButton,
   RecordReminderButton,
   RefundDepositButton,
@@ -54,6 +56,14 @@ export default async function RevenueProtection({
         </div>
       </div>
 
+      <nav className="jump-links">
+        <a className="button primary" href="#attention">
+          {t("Visits needing attention")} · {actionable.length}
+        </a>
+        <a className="button secondary" href="#policy">
+          {t("Set transparent rules")}
+        </a>
+      </nav>
       <section className="protection-summary" aria-label={t("Summary")}>
         <article className="panel">
           <TriangleAlert size={20} />
@@ -82,7 +92,17 @@ export default async function RevenueProtection({
         )}
       </p>
 
-      <section className="panel protection-policy">
+      <PolicyPanel enabled={result.policy.enabled}>
+        <summary>
+          {t("POLICY")} ·{" "}
+          {result.policy.enabled
+            ? locale === "pt"
+              ? "Ativa"
+              : "Enabled"
+            : locale === "pt"
+              ? "Inativa"
+              : "Disabled"}
+        </summary>
         <div className="section-heading compact">
           <span className="eyebrow">{t("POLICY")}</span>
           <h2>{t("Set transparent rules")}</h2>
@@ -102,9 +122,9 @@ export default async function RevenueProtection({
                 "Stripe Checkout is not configured. Deposits can be recorded manually for the pilot workflow.",
               )}
         </p>
-      </section>
+      </PolicyPanel>
 
-      <section className="protection-list-section">
+      <section id="attention" className="protection-list-section">
         <div className="section-heading compact">
           <span className="eyebrow">{t("ACTION QUEUE")}</span>
           <h2>{t("Visits needing attention")}</h2>
@@ -114,6 +134,8 @@ export default async function RevenueProtection({
             actionable.map((appointment) => (
               <article
                 className="panel protection-card"
+                tabIndex={-1}
+                id={`visit-${appointment.appointment_id}`}
                 key={appointment.appointment_id}
               >
                 <div className="protection-card-main">
@@ -184,11 +206,10 @@ export default async function RevenueProtection({
               </article>
             ))
           ) : (
-            <div className="panel calendar-empty">
-              <ShieldCheck size={32} />
+            <EmptyState icon={ShieldCheck}>
               <h3>{t("Nothing needs attention.")}</h3>
               <p>{t("Deposits, refunds and reminders are up to date.")}</p>
-            </div>
+            </EmptyState>
           )}
         </div>
       </section>

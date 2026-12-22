@@ -128,6 +128,12 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
         await expect(page).toHaveURL(new RegExp("day=" + day));
       }
       const match = capacity.locator(".customer-matches").first();
+      const group = match.locator("xpath=ancestor::details[1]");
+      if (
+        (await group.count()) &&
+        !(await group.evaluate((node) => node.hasAttribute("open")))
+      )
+        await group.locator(":scope > summary").click();
       await match.locator("summary").click();
       await expect(
         match.getByText(/No eligible customers|\/100/).first(),

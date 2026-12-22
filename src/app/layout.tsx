@@ -6,7 +6,9 @@ import "@fontsource/dm-sans/700.css";
 import "@fontsource/manrope/500.css";
 import "@fontsource/manrope/600.css";
 import "@fontsource/manrope/700.css";
+import "./tokens.css";
 import "./globals.css";
+import "./patterns.css";
 export const metadata: Metadata = {
   title: { default: "Barbershop OS", template: "%s · Barbershop OS" },
   description:

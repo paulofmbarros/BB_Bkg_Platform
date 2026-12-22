@@ -66,6 +66,14 @@ export default async function CustomerProfile({
           </Link>
         </div>
       )}
+      <div className="jump-links">
+        <a className="button secondary" href="#history">
+          View visit history
+        </a>
+        {p.awaiting_outcome > 0 && (
+          <strong>{p.awaiting_outcome} awaiting outcome</strong>
+        )}
+      </div>
       <section className="customer-stats" aria-label="Customer visit totals">
         <article className="panel">
           <span>Completed visits</span>
@@ -222,7 +230,7 @@ export default async function CustomerProfile({
           ))}
         </section>
       )}
-      <section className="panel customer-history">
+      <section id="history" tabIndex={-1} className="panel customer-history">
         <div className="panel-heading">
           <div>
             <span className="eyebrow">EVERY VISIT, IN ONE PLACE</span>

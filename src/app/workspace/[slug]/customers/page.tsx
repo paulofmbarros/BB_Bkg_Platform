@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/feedback";
 import { WorkspaceLink as Link } from "@/components/workspace-link";
 import { segments, segmentLabels } from "@/modules/customers/segments";
 import { SegmentRules } from "@/components/customer-segment";
@@ -30,7 +31,7 @@ export default async function Customers({
           </p>
         </div>
       </div>
-      <section className="panel">
+      <section className="panel directory-search">
         <form className="customer-search">
           {c.segment && (
             <input type="hidden" name="segment" value={c.segment} />
@@ -85,13 +86,11 @@ export default async function Customers({
               </Link>
             ))}
           </nav>
-          <SegmentRules />
         </>
       )}
       <section className="customer-list" aria-label="Customer directory">
         {c.customers.length === 0 ? (
-          <div className="panel calendar-empty">
-            <UsersRound size={32} />
+          <EmptyState icon={UsersRound}>
             <h2>
               {c.q || c.segment
                 ? "No matching customers."
@@ -102,7 +101,7 @@ export default async function Customers({
                 ? "Try another segment, name or email address."
                 : "Customers appear here when an appointment is booked."}
             </p>
-          </div>
+          </EmptyState>
         ) : (
           c.customers.map((customer, i) => (
             <Link
@@ -143,6 +142,7 @@ export default async function Customers({
           ))
         )}
       </section>
+      {c.role !== "staff" && <SegmentRules />}
       <CustomerPagination
         page={c.page}
         total={c.total}

@@ -62,7 +62,6 @@ export async function getBookingOutreach(
     .eq("tenant_id", tenant.id)
     .eq("customer_id", customerId)
     .eq("id", outreachId)
-    .is("attributed_appointment_id", null)
     .gte(
       "contacted_at",
       new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),

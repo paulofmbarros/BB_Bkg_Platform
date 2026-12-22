@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState } from "@/components/feedback";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -32,6 +33,7 @@ export function ServiceList({
 }) {
   const t = useTranslations();
   const locale = useLocale();
+  const [compact, setCompact] = useState(true);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All services");
   const [status, setStatus] = useState<ServiceStatus>("current");
@@ -104,7 +106,17 @@ export function ServiceList({
           {notice.message}
         </p>
       )}
-      <div className="service-grid">
+      <button
+        type="button"
+        className="button secondary service-view"
+        aria-pressed={compact}
+        onClick={() => setCompact(!compact)}
+      >
+        {locale === "pt" ? "Vista compacta" : "Compact view"}
+      </button>
+      <div
+        className={compact ? "service-grid service-compact" : "service-grid"}
+      >
         {filtered.map((s) => (
           <article className="service-card" key={s.id}>
             <div className="service-card-top">
@@ -117,7 +129,16 @@ export function ServiceList({
             </div>
             <span className="eyebrow">{t(s.category).toUpperCase()}</span>
             <h2>{s.name}</h2>
-            <p>{s.description || t("No description added yet.")}</p>
+            {compact ? (
+              <details>
+                <summary>
+                  {locale === "pt" ? "Descrição" : "Description"}
+                </summary>
+                <p>{s.description || t("No description added yet.")}</p>
+              </details>
+            ) : (
+              <p>{s.description || t("No description added yet.")}</p>
+            )}
             <div className="service-details">
               <span>
                 <Clock3 size={15} />
@@ -177,8 +198,7 @@ export function ServiceList({
         ))}
       </div>
       {!filtered.length && (
-        <div className="panel empty-state">
-          <Scissors />
+        <EmptyState icon={Scissors}>
           <h2>
             {status === "archived" && category === "All services" && !search
               ? t("No archived services")
@@ -193,7 +213,7 @@ export function ServiceList({
                   )
                 : t("Add the first service to your menu.")}
           </p>
-        </div>
+        </EmptyState>
       )}
       {canEdit && (
         <div className="inline-add">

@@ -1,11 +1,15 @@
 "use client";
+import { Notice } from "@/components/feedback";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { changeAppointment } from "@/modules/bookings/actions";
-import { shopDate } from "@/modules/bookings/types";
+import { shopDate, slotLabel, appointmentDate } from "@/modules/bookings/types";
+import { RescheduleReview } from "./visit-review";
+import type { Slot } from "@/modules/bookings/types";
 import { SlotPicker } from "./booking-form";
-import { useTranslations } from "@/i18n/provider";
+import { useLocale, useTranslations } from "@/i18n/provider";
 export function AppointmentControls({
+  customer,
   slug,
   id,
   version,
@@ -14,6 +18,7 @@ export function AppointmentControls({
   startsAt,
   endsAt,
 }: {
+  customer: string;
   slug: string;
   id: string;
   version: number;
@@ -23,13 +28,24 @@ export function AppointmentControls({
   endsAt: string;
 }) {
   const t = useTranslations();
+  const locale = useLocale();
+  const confirmVisit = (question: string) =>
+    window.confirm(
+      [
+        question,
+        customer,
+        appointmentDate(startsAt, locale),
+        slotLabel(startsAt, locale),
+      ].join("\n"),
+    );
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
     [ok, setOk] = useState(false),
     [editing, setEditing] = useState(false),
     [day, setDay] = useState(shopDate()),
-    [start, setStart] = useState("");
+    [proposed, setProposed] = useState<Slot | null>(null);
+  const start = proposed?.starts_at ?? "";
   async function change(action: string) {
     setBusy(true);
     setNotice("");
@@ -56,20 +72,18 @@ export function AppointmentControls({
   const future = new Date(startsAt) > new Date();
   return (
     <div className="appointment-controls">
-      {notice && (
-        <p
-          role={ok ? "status" : "alert"}
-          className={`notice ${ok ? "success" : "failure"}`}
-        >
-          {notice}
-        </p>
-      )}
+      {notice && <Notice ok={ok}>{notice}</Notice>}
       <div className="booking-actions">
         {future ? (
           <>
             <button
               className="button secondary"
-              onClick={() => setEditing(!editing)}
+              disabled={busy}
+              onClick={() => {
+                setDay(shopDate(new Date(startsAt)));
+                setProposed(null);
+                setEditing(!editing);
+              }}
             >
               {t("Reschedule")}
             </button>
@@ -78,7 +92,7 @@ export function AppointmentControls({
               className="button secondary danger-text"
               onClick={() => {
                 if (
-                  window.confirm(
+                  confirmVisit(
                     t("Cancel this appointment and release the time?"),
                   )
                 )
@@ -93,7 +107,16 @@ export function AppointmentControls({
             <button
               disabled={busy || new Date(endsAt) > new Date()}
               className="button secondary"
-              onClick={() => void change("complete")}
+              onClick={() => {
+                if (
+                  confirmVisit(
+                    locale === "pt"
+                      ? "Marcar como concluída?"
+                      : "Mark this visit completed?",
+                  )
+                )
+                  void change("complete");
+              }}
             >
               {t("Mark completed")}
             </button>
@@ -101,7 +124,7 @@ export function AppointmentControls({
               disabled={busy}
               className="button secondary"
               onClick={() => {
-                if (window.confirm(t("Mark this customer as a no-show?")))
+                if (confirmVisit(t("Mark this customer as a no-show?")))
                   void change("no_show");
               }}
             >
@@ -119,7 +142,13 @@ export function AppointmentControls({
             day={day}
             onDay={setDay}
             selected={start}
-            onSelect={setStart}
+            onSelect={(starts_at, ends_at) =>
+              setProposed(ends_at ? { starts_at, ends_at } : null)
+            }
+          />
+          <RescheduleReview
+            original={{ starts_at: startsAt, ends_at: endsAt }}
+            proposed={proposed}
           />
           <button
             className="button primary"

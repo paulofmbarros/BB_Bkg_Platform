@@ -1,4 +1,5 @@
 "use client";
+import { Notice } from "@/components/feedback";
 import { useActionState } from "react";
 import Link from "next/link";
 import {
@@ -64,14 +65,7 @@ export function AuthForm({
           Forgot password?
         </Link>
       )}
-      {state.message && (
-        <p
-          role={state.ok ? "status" : "alert"}
-          className={`notice ${state.ok ? "success" : "failure"}`}
-        >
-          {state.message}
-        </p>
-      )}
+      {state.message && <Notice ok={!!state.ok}>{state.message}</Notice>}
       <SubmitButton>
         {mode === "login"
           ? "Sign in to your workspace"

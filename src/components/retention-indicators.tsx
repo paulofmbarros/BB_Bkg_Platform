@@ -69,7 +69,11 @@ export function RetentionIndicators({
   const risk = (segment: string) =>
     segments.find((s) => s.segment === segment)?.count ?? 0;
   return (
-    <section className="panel recovery-dashboard" aria-label={title}>
+    <section
+      id="retention"
+      className="panel recovery-dashboard"
+      aria-label={title}
+    >
       <header>
         <div>
           <h2>{title}</h2>

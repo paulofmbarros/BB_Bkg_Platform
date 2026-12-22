@@ -115,6 +115,13 @@ test("owner records consent and outreach, then attributes a rebooking", async ({
       page.getByText(/attributed to this appointment/),
     ).toBeVisible();
 
+    await page.reload();
+    await expect(
+      page.getByText(/attributed to this appointment/),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Book next visit" }),
+    ).toHaveCount(0);
     const outreach = await db
       .from("customer_outreach_actions")
       .select("attributed_appointment_id")

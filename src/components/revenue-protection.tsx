@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import {
   recordManualDeposit,
   recordReminder,
@@ -13,6 +13,25 @@ import { FormNotice, SubmitButton } from "./ui";
 
 const initial = { ok: false, message: "" };
 
+export function PolicyPanel({
+  enabled,
+  children,
+}: {
+  enabled: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(!enabled);
+  return (
+    <details
+      id="policy"
+      className="panel protection-policy"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      {children}
+    </details>
+  );
+}
 export function ProtectionPolicyForm({
   slug,
   policy,

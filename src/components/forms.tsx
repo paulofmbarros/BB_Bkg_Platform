@@ -22,6 +22,32 @@ type Staff = Database["public"]["Tables"]["staff_members"]["Row"];
 type Exception = Database["public"]["Tables"]["availability_exceptions"]["Row"];
 const initial: ActionResult = { ok: false, message: "" };
 
+function useSectionEdits(slug: string, state: ActionResult) {
+  const [edited, setEdited] = useState<ActionResult | null>(null);
+  const pt = useLocale() === "pt";
+  const dirty = edited !== null && (edited === state || !state.ok);
+  return {
+    onChange: () => setEdited(state),
+    notice: edited === state ? null : <FormNotice state={state} />,
+    indicator: (
+      <div className="section-edits">
+        {dirty ? (
+          <strong aria-live="polite">
+            {pt ? "Alterações por guardar" : "Unsaved changes"}
+          </strong>
+        ) : null}
+        <a
+          className="text-link"
+          target="_blank"
+          rel="noreferrer"
+          href={"/preview/" + slug}
+        >
+          {pt ? "Ver versão guardada" : "Preview saved version"} ↗
+        </a>
+      </div>
+    ),
+  };
+}
 export function LanguageSettingsForm({
   slug,
   workspaceLocale,
@@ -36,8 +62,10 @@ export function LanguageSettingsForm({
     saveLanguageSettings.bind(null, slug),
     initial,
   );
+  const edits = useSectionEdits(slug, state);
   return (
-    <form action={action} className="edit-form">
+    <form onChange={edits.onChange} action={action} className="edit-form">
+      {edits.indicator}
       <div className="form-grid">
         <label>
           {t("Owner workspace language")}
@@ -60,7 +88,7 @@ export function LanguageSettingsForm({
           </select>
         </label>
       </div>
-      <FormNotice state={state} />
+      {edits.notice}
       <div className="form-footer">
         <SubmitButton>{t("Save language settings")}</SubmitButton>
       </div>
@@ -270,6 +298,7 @@ export function HoursEditor({
 }) {
   const t = useTranslations();
   const locale = useLocale();
+  const [saved, setSaved] = useState(() => trimHours(initialHours));
   const [rows, setRows] = useState(() => trimHours(initialHours));
   const [state, setState] = useState(initial);
   const [pending, startTransition] = useTransition();
@@ -285,9 +314,11 @@ export function HoursEditor({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        startTransition(async () =>
-          setState(await saveHours(slug, subject, staff, rows)),
-        );
+        startTransition(async () => {
+          const result = await saveHours(slug, subject, staff, rows);
+          if (result.ok) setSaved(rows);
+          setState(result);
+        });
       }}
     >
       <div className="hours-table">
@@ -316,48 +347,67 @@ export function HoursEditor({
             {row.enabled ? (
               <>
                 <div className="time-range">
-                  <input
-                    aria-label={`${weekdayNames[locale][row.weekday]} ${t("opening time")}`}
-                    type="time"
-                    required
-                    disabled={readOnly}
-                    value={row.start_time}
-                    onChange={(e) =>
-                      update(row.weekday, "start_time", e.target.value)
-                    }
-                  />
+                  <label>
+                    <span>{t("opening time")}</span>
+                    <input
+                      aria-label={`${weekdayNames[locale][row.weekday]} ${t("opening time")}`}
+                      type="time"
+                      required
+                      disabled={readOnly}
+                      value={row.start_time}
+                      onChange={(e) =>
+                        update(row.weekday, "start_time", e.target.value)
+                      }
+                    />
+                  </label>
                   <span>–</span>
-                  <input
-                    aria-label={`${weekdayNames[locale][row.weekday]} ${t("closing time")}`}
-                    type="time"
-                    required
-                    disabled={readOnly}
-                    value={row.end_time}
-                    onChange={(e) =>
-                      update(row.weekday, "end_time", e.target.value)
-                    }
-                  />
+                  <label>
+                    <span>{t("closing time")}</span>
+                    <input
+                      aria-label={`${weekdayNames[locale][row.weekday]} ${t("closing time")}`}
+                      type="time"
+                      required
+                      disabled={readOnly}
+                      value={row.end_time}
+                      onChange={(e) =>
+                        update(row.weekday, "end_time", e.target.value)
+                      }
+                    />
+                  </label>
                 </div>
-                <div className="time-range">
-                  <input
-                    aria-label={`${weekdayNames[locale][row.weekday]} ${t("break start")}`}
-                    type="time"
-                    disabled={readOnly}
-                    value={row.break_start ?? ""}
-                    onChange={(e) =>
-                      update(row.weekday, "break_start", e.target.value || null)
-                    }
-                  />
+                <div
+                  className="time-range"
+                  data-label={locale === "pt" ? "Pausa" : "Break"}
+                >
+                  <label>
+                    <span>{t("break start")}</span>
+                    <input
+                      aria-label={`${weekdayNames[locale][row.weekday]} ${t("break start")}`}
+                      type="time"
+                      disabled={readOnly}
+                      value={row.break_start ?? ""}
+                      onChange={(e) =>
+                        update(
+                          row.weekday,
+                          "break_start",
+                          e.target.value || null,
+                        )
+                      }
+                    />
+                  </label>
                   <span>–</span>
-                  <input
-                    aria-label={`${weekdayNames[locale][row.weekday]} ${t("break end")}`}
-                    type="time"
-                    disabled={readOnly}
-                    value={row.break_end ?? ""}
-                    onChange={(e) =>
-                      update(row.weekday, "break_end", e.target.value || null)
-                    }
-                  />
+                  <label>
+                    <span>{t("break end")}</span>
+                    <input
+                      aria-label={`${weekdayNames[locale][row.weekday]} ${t("break end")}`}
+                      type="time"
+                      disabled={readOnly}
+                      value={row.break_end ?? ""}
+                      onChange={(e) =>
+                        update(row.weekday, "break_end", e.target.value || null)
+                      }
+                    />
+                  </label>
                 </div>
               </>
             ) : (
@@ -367,6 +417,11 @@ export function HoursEditor({
         ))}
       </div>
       <div className="hours-footer">
+        {JSON.stringify(saved) !== JSON.stringify(rows) && (
+          <strong aria-live="polite">
+            {locale === "pt" ? "Alterações por guardar" : "Unsaved changes"}
+          </strong>
+        )}
         <span>
           <strong>
             {weeklyHours(rows).toLocaleString(
@@ -532,8 +587,10 @@ export function BrandingForm({
     saveBranding.bind(null, slug),
     initial,
   );
+  const edits = useSectionEdits(slug, state);
   return (
-    <form className="edit-form" action={action}>
+    <form onChange={edits.onChange} className="edit-form" action={action}>
+      {edits.indicator}
       <div className="form-grid">
         <label>
           {t("Business name")}
@@ -601,7 +658,7 @@ export function BrandingForm({
           </span>
         </div>
       </label>
-      <FormNotice state={state} />
+      {edits.notice}
       <div className="form-footer">
         <SubmitButton>
           {t("Save business details")} <ArrowRight size={16} />
@@ -613,8 +670,10 @@ export function BrandingForm({
 export function LogoForm({ slug }: { slug: string }) {
   const t = useTranslations();
   const [state, action] = useActionState(uploadLogo.bind(null, slug), initial);
+  const edits = useSectionEdits(slug, state);
   return (
-    <form action={action} className="edit-form">
+    <form onChange={edits.onChange} action={action} className="edit-form">
+      {edits.indicator}
       <label>
         {t("Shop logo")}
         <input
@@ -627,7 +686,7 @@ export function LogoForm({ slug }: { slug: string }) {
       <p className="field-help">
         {t("PNG, JPEG or WebP. Up to 2 MB. Your logo is publicly visible.")}
       </p>
-      <FormNotice state={state} />
+      {edits.notice}
       <SubmitButton className="button secondary">
         <Upload size={16} />
         {t("Upload logo")}

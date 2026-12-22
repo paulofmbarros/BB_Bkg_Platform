@@ -102,6 +102,22 @@ export default async function Intelligence({
           </p>
         </div>
       </div>
+      <nav
+        className="jump-links"
+        aria-label={pt ? "Secções" : "Report sections"}
+      >
+        {[
+          ["demand", pt ? "Procura" : "Demand"],
+          ["retention", pt ? "Retenção" : "Retention"],
+          ["mix", pt ? "Serviços" : "Services"],
+          ["team", pt ? "Equipa" : "Team"],
+          ["daily", pt ? "Dias" : "Daily capacity"],
+        ].map(([id, label]) => (
+          <a key={id} href={"#" + id} className="button secondary">
+            {label}
+          </a>
+        ))}
+      </nav>
       <div className="capacity-report">
         <section
           className="panel recovery-dashboard"
@@ -225,6 +241,7 @@ export default async function Intelligence({
           previous={range(previous, addDays(start, -1))}
         />
         <section
+          id="team"
           className="panel capacity-team"
           aria-label={pt ? "Desempenho da equipa" : "Staff performance"}
         >
@@ -301,6 +318,7 @@ export default async function Intelligence({
         </section>
         <section
           className="panel recovery-dashboard"
+          id="daily"
           aria-label={pt ? "Ocupação diária" : "Daily capacity"}
         >
           <h2>{pt ? "Ocupação diária" : "Daily capacity"}</h2>

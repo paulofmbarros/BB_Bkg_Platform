@@ -57,7 +57,12 @@ export function ShopPage({
           <h1>{shop.tagline}</h1>
           <p>{shop.description}</p>
           <a className="button shop-button" href="#services">
-            {t("Find your next favourite cut")} <ArrowDown size={17} />
+            {shop.booking_enabled
+              ? locale === "pt"
+                ? "Marcar visita · Escolher serviço"
+                : "Book a visit · Choose service"
+              : t("Find your next favourite cut")}{" "}
+            <ArrowDown size={17} />
           </a>
           <span className="shop-location">
             <MapPin size={15} />
@@ -70,6 +75,11 @@ export function ShopPage({
             <strong>{initials(shop.name)}</strong>
             <span>{t("THE ART OF LOOKING YOURSELF.")}</span>
           </div>
+          {preview && shop.booking_enabled && (
+            <button className="button shop-button" disabled>
+              {t("Book a visit")}
+            </button>
+          )}
           {!preview && shop.booking_enabled && (
             <a className="button shop-button" href="/book">
               {t("Book a visit")}
@@ -97,6 +107,11 @@ export function ShopPage({
               </div>
               <div className="public-service-action">
                 <strong>{money(s.price_minor, locale)}</strong>
+                {preview && shop.booking_enabled && (
+                  <button disabled className="button secondary">
+                    {locale === "pt" ? `Marcar ${s.name}` : `Book ${s.name}`}
+                  </button>
+                )}
                 {!preview && shop.booking_enabled && (
                   <a
                     className="button secondary"

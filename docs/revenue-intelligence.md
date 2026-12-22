@@ -2,6 +2,17 @@
 
 Owners and managers can open **Revenue intelligence** to compare a Lisbon calendar day, Monday–Sunday week or month with the immediately preceding period. The current week opens by default. The report includes the whole period, so current-period results can change as appointments are completed. Staff and support sessions cannot view the report.
 
+## Actionable daily brief
+
+Open the workspace overview to see **Today’s priorities**. Owners and managers see one suggestion per category. Staff and support sessions keep their existing overview. The agenda follows the Lisbon calendar day. Priorities look ahead 24 hours, including tomorrow morning when appropriate.
+
+1. Review the earliest confirmed booking with a pending deposit or due reminder and the earliest uncontacted waitlist match. The sooner deadline comes first. The waitlist window closes 30 minutes before the appointment. A booking with two flags appears once.
+2. Check the refund due for the earliest affected visit. The amount excludes previous refunds.
+3. Record the oldest confirmed visit that has ended without an outcome. The overview count also includes ongoing visits, which are excluded from this action.
+4. Review the rebooking list for customers near or past their usual return date.
+
+For example, a 10:15 opening has a 09:45 contact cutoff. It appears before a 10:00 appointment needing a reminder. Follow the link to the highlighted record and confirm the action there. Opening the brief sends no messages and changes no bookings or payments. Reload the overview to see the next eligible item. Waitlist and rebooking values can overlap and should be considered separately.
+
 ## How to read the numbers
 
 - **Available hours** add up the overlap of shop opening hours and active team members’ shifts. Overlapping shop and staff breaks are deducted once. Closures and staff leave remove the affected shifts. The clock follows Lisbon daylight saving changes.

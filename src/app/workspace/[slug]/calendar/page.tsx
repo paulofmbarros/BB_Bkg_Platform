@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/feedback";
 import { WorkspaceLink as Link } from "@/components/workspace-link";
 import { z } from "zod";
 import { CalendarDays, ArrowLeft, ArrowRight, Plus } from "lucide-react";
@@ -61,6 +62,27 @@ export default async function Calendar({
     b.role === "staff"
       ? b.staff.filter((s) => s.user_id === b.user.id)
       : b.staff;
+  let nextDay = "";
+  if (
+    !appointments.length &&
+    (!search.staff || visibleStaff.some((member) => member.id === search.staff))
+  ) {
+    // Lisbon midnight is 23:00 UTC in summer. Skip the remaining winter hour.
+    let query = b.db
+      .from("appointments")
+      .select("starts_at")
+      .eq("tenant_id", b.tenant.id)
+      .eq("status", "confirmed")
+      .gte("starts_at", day + "T23:00:00Z")
+      .order("starts_at")
+      .limit(1);
+    if (search.staff) query = query.eq("staff_id", search.staff);
+    let next = await query;
+    if (next.data?.[0] && shopDate(new Date(next.data[0].starts_at)) === day)
+      next = await query.gte("starts_at", addDays(day, 1) + "T00:00:00Z");
+    if (next.error) throw new Error("Could not load upcoming visits.");
+    if (next.data?.[0]) nextDay = shopDate(new Date(next.data[0].starts_at));
+  }
   return (
     <>
       <div className="page-heading">
@@ -147,16 +169,58 @@ export default async function Calendar({
         aria-label={t("Appointments for selected day")}
       >
         {appointments.length === 0 ? (
-          <div className="panel calendar-empty">
-            <CalendarDays size={34} />
+          <EmptyState icon={CalendarDays}>
             <h2>{t("A little room in the day.")}</h2>
             <p>{t("No appointments for this date and barber.")}</p>
             <p>{t("New bookings will appear here once confirmed.")}</p>
-          </div>
+            <div className="jump-links">
+              {nextDay && (
+                <Link
+                  className="button secondary"
+                  href={
+                    path +
+                    "?" +
+                    new URLSearchParams({
+                      day: nextDay,
+                      ...(search.staff ? { staff: search.staff } : {}),
+                    })
+                  }
+                >
+                  {locale === "pt"
+                    ? "Próximo dia com marcações"
+                    : "Next day with bookings"}{" "}
+                  · {nextDay}
+                </Link>
+              )}
+              {domain &&
+                b.role !== "staff" &&
+                !b.supportMode &&
+                day >= shopDate() &&
+                day <= addDays(shopDate(), 90) && (
+                  <a
+                    className="button primary"
+                    href={
+                      publicShopUrl(domain.hostname) +
+                      "/book?" +
+                      new URLSearchParams({
+                        day,
+                        ...(search.staff ? { staff: search.staff } : {}),
+                      })
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {locale === "pt" ? "Marcar neste dia" : "Book on this date"}
+                  </a>
+                )}
+            </div>
+          </EmptyState>
         ) : (
           appointments.map((a) => (
             <article
               className={`panel appointment-card appointment-${a.status}`}
+              tabIndex={-1}
+              id={`visit-${a.id}`}
               key={a.id}
             >
               <div className="appointment-time">
@@ -196,6 +260,12 @@ export default async function Calendar({
                   b.role !== "staff" &&
                   !b.supportMode && (
                     <AppointmentControls
+                      customer={
+                        "customers" in a
+                          ? ((a.customers as CustomerBrief | null)
+                              ?.display_name ?? a.service_name)
+                          : a.service_name
+                      }
                       slug={slug}
                       id={a.id}
                       version={a.version}

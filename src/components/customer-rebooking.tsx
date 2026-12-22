@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { VisitReview } from "./visit-review";
 import Link from "next/link";
 import { SlotPicker } from "./booking-form";
 import { rebookCustomer } from "@/modules/customers/rebooking";
@@ -140,6 +141,12 @@ export function CustomerRebooking({
         </p>
       </section>
       <section className="booking-step">
+        <p className="field-help">
+          {service === options.previousService &&
+          selectedStaff === options.previousStaff
+            ? "Service and barber match the last completed visit."
+            : "Confirm the service and barber with the customer before booking."}
+        </p>
         <label className="field">
           Service
           <select
@@ -173,8 +180,11 @@ export function CustomerRebooking({
           </select>
         </label>
         <p className="field-help">
-          The last completed visit is suggested where its service and barber are
-          still available. Prices shown are current.
+          {service === options.previousService &&
+          selectedStaff === options.previousStaff
+            ? "Matches the last completed visit."
+            : "Check the selected service and barber."}{" "}
+          Prices shown are current.
         </p>
         <SlotPicker
           api={`/api/workspace/${slug}/slots`}
@@ -185,17 +195,19 @@ export function CustomerRebooking({
           selected={start}
           onSelect={setStart}
           refresh={refresh}
+          barbers={barbers}
+          onStaff={(id) => {
+            setStaff(id);
+            setStart("");
+          }}
         />
       </section>
       <div className="booking-summary">
-        <strong>
-          {selectedService?.name} · {money(selectedService?.price_minor ?? 0)}
-        </strong>
-        <p>
-          {start
-            ? `${customerDate(start)} at ${slotLabel(start)}`
-            : "Choose an available time."}
-        </p>
+        <VisitReview
+          service={selectedService}
+          barber={barbers.find((b) => b.id === selectedStaff)?.display_name}
+          start={start}
+        />
         <p>
           Pay at the shop. No email is sent. Manage changes from the calendar.
           {outreachId

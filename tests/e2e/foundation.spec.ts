@@ -286,6 +286,20 @@ test("mobile navigation and the customer page fit a narrow screen", async ({
   await expect(
     page.getByRole("heading", { name: "Your regular rhythm." }),
   ).toBeVisible();
+  const days = page.locator(".day-toggle");
+  await expect(days).toHaveCount(7);
+  const positions = await days
+    .locator("span")
+    .evaluateAll((labels) =>
+      labels.map((label) => label.getBoundingClientRect().left),
+    );
+  expect(new Set(positions).size).toBe(1);
+  await expect(days.first()).toHaveCSS("min-height", "44px");
+  const field = page.locator(".time-range input").first();
+  await expect(field).toHaveCSS("font-size", "16px");
+  await expect(field).toHaveCSS("border-radius", "8px");
+  await field.focus();
+  await expect(field).toHaveCSS("outline-style", "solid");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -307,5 +321,206 @@ test("mobile navigation and the customer page fit a narrow screen", async ({
   await page.screenshot({
     path: "test-results/customer-mobile.png",
     fullPage: true,
+  });
+});
+
+test("mobile menu isolates focus, dismisses and restores the trigger", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await login(page);
+  const trigger = page.getByRole("button", { name: "Open menu" });
+  const drawer = page.getByRole("dialog", { name: "Main navigation" });
+  const close = page.getByRole("button", { name: "Close menu" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(drawer).toBeVisible();
+  await expect(close).toHaveCount(1);
+  await expect(close).toBeFocused();
+  await page.screenshot({ path: "test-results/menu-narrow.png" });
+  expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(drawer.getByRole("link", { name: "Overview" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(await drawer.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  expect(
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).overflow,
+    ),
+  ).toBe("hidden");
+  await page.keyboard.press("Tab");
+  await expect(drawer.getByRole("link", { name: "Overview" })).toBeFocused();
+  await page.locator("#main-content").evaluate((el) => el.focus());
+  await expect(drawer.getByRole("link", { name: "Overview" })).toBeFocused();
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include("#workspace-menu")
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.click();
+  await page.mouse.click(313, 200);
+  await expect(drawer).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await close.click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(drawer).toBeHidden();
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).overflow,
+    ),
+  ).not.toBe("hidden");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+});
+
+test("staff can skip navigation and mobile links respect their role", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "staff");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  const open = page.getByRole("button", { name: "Open menu" });
+  await open.click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByRole("link", { name: /Revenue/ })).toHaveCount(0);
+  await drawer.getByRole("link", { name: "Calendar" }).click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(drawer).toBeHidden();
+  await open.click();
+  await expect(drawer.getByRole("link", { name: "Calendar" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("daily priorities, comparison rows and unsaved edits work at phone widths", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await expect(page.locator(".daily-actions a").first()).toBeInViewport();
+  const base = "/workspace/porto-gentlemen";
+  for (const path of [
+    "customers",
+    "services",
+    "settings",
+    "hours",
+    "revenue-recovery",
+    "revenue-protection",
+    "revenue-intelligence",
+  ]) {
+    await page.goto(base + "/" + path);
+    await expect(page.locator("h1").first()).toBeVisible();
+    for (const width of [390, 320, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        ),
+        path + " at " + width,
+      ).toBeLessThanOrEqual(0);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (path === "customers")
+      await expect(page.locator(".customer-row h2").first()).toBeInViewport();
+    if (path === "services") {
+      await page.getByRole("button", { name: "Compact view" }).click();
+      await expect(page.locator(".service-compact")).toHaveCount(0);
+    }
+    if (path === "settings") {
+      await page
+        .locator(".edit-form input:not([type=hidden])")
+        .first()
+        .fill("Preview edits");
+      await expect(page.getByText("Unsaved changes")).toBeVisible();
+    }
+    if (path === "hours") {
+      await page.getByRole("switch").first().click();
+      await expect(page.getByText("Unsaved changes")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Save working hours" }),
+      ).toBeInViewport();
+    }
+  }
+});
+
+test("empty calendar preserves the barber and recovery filters preserve the date", async ({
+  page,
+}) => {
+  await login(page);
+  const base = "/workspace/porto-gentlemen";
+  const staff = "30000000-0000-4000-8000-000000000001";
+  await page.goto(base + "/calendar?day=2020-01-01&staff=" + staff);
+  const next = page.getByRole("link", { name: /Next day with bookings/ });
+  await expect(next).toHaveAttribute("href", new RegExp("staff=" + staff));
+  await next.click();
+  await expect(page.locator(".appointment-confirmed").first()).toBeVisible();
+  await expect(page.locator("select[name=staff]")).toHaveValue(staff);
+  await page.goto(base + "/revenue-recovery");
+  const day = await page.locator("#openings input[type=date]").inputValue();
+  await page.getByRole("link", { name: "Matches only" }).click();
+  await expect(
+    page.getByRole("link", { name: "Show all slots" }),
+  ).toBeVisible();
+  await expect(page.locator("#openings input[type=date]")).toHaveValue(day);
+  await expect(
+    page
+      .locator(".customer-matches summary")
+      .filter({ hasText: "Recommendations (0)" }),
+  ).toHaveCount(0);
+  await page.goto(base + "/opportunities/rebooking");
+  await page.getByRole("link", { name: "Review only" }).click();
+  await expect(page.getByText("No marketing opt-in").first()).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Record outreach" }),
+  ).toHaveCount(0);
+});
+
+test.describe("12-hour schedule controls", () => {
+  test.use({ locale: "en-US", viewport: { width: 320, height: 844 } });
+  test("opening and break times fit the schedule panel", async ({ page }) => {
+    await login(page);
+    await page.goto("/workspace/porto-gentlemen/hours");
+    const fields = page.locator(".time-range input");
+    await expect(fields.first()).toBeVisible();
+    for (const width of [320, 390, 421, 700, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(
+        await fields.evaluateAll((inputs) =>
+          inputs.every((input) => {
+            const bounds = input.getBoundingClientRect();
+            const panel = input.closest(".panel")!.getBoundingClientRect();
+            return (
+              bounds.left >= panel.left &&
+              bounds.right <= panel.right &&
+              bounds.right <= innerWidth
+            );
+          }),
+        ),
+        String(width),
+      ).toBe(true);
+    }
   });
 });

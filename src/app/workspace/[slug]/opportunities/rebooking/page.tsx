@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/feedback";
 import { WorkspaceLink as Link } from "@/components/workspace-link";
 import {
   ArrowRight,
@@ -20,7 +21,9 @@ import { localeOrEnglish, translator } from "@/i18n/locales";
 
 export default async function RebookingOpportunities({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{ filter?: string }>;
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
@@ -28,6 +31,15 @@ export default async function RebookingOpportunities({
   const path = `/workspace/${slug}/customers`;
   const locale = localeOrEnglish(result.tenant.workspace_locale);
   const t = translator(locale);
+  const { filter } = await searchParams;
+  const visible = result.opportunities.filter((o) =>
+    filter === "eligible"
+      ? o.marketing_consent
+      : filter === "review"
+        ? !o.marketing_consent
+        : true,
+  );
+  const pt = locale === "pt";
 
   return (
     <>
@@ -81,6 +93,25 @@ export default async function RebookingOpportunities({
         </p>
       </section>
 
+      <nav
+        className="jump-links"
+        aria-label={pt ? "Consentimento" : "Outreach eligibility"}
+      >
+        {[
+          ["all", pt ? "Todos" : "All"],
+          ["eligible", pt ? "Com consentimento" : "Eligible outreach"],
+          ["review", pt ? "Sem consentimento" : "Review only"],
+        ].map(([key, label]) => (
+          <Link
+            className="button secondary"
+            key={key}
+            href={"?filter=" + key}
+            aria-current={(filter || "all") === key ? "page" : undefined}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
       <p className="field-help opportunity-guidance">
         {t(
           "Noma records outreach but does not send messages. Outreach is available only after an explicit email opt-in has been recorded. Profiles with future bookings, unresolved visits or possible duplicate identities are excluded.",
@@ -91,8 +122,14 @@ export default async function RebookingOpportunities({
         className="opportunity-list"
         aria-label={t("Customers due to return")}
       >
-        {result.opportunities.length ? (
-          result.opportunities.map((opportunity) => {
+        {!visible.length && result.opportunities.length ? (
+          <p role="status">
+            {pt
+              ? "Sem resultados para este filtro."
+              : "No customers match this filter."}
+          </p>
+        ) : visible.length ? (
+          visible.map((opportunity) => {
             return (
               <article className="panel opportunity-card" key={opportunity.id}>
                 <div className="opportunity-customer">
@@ -187,15 +224,14 @@ export default async function RebookingOpportunities({
             );
           })
         ) : (
-          <div className="panel calendar-empty">
-            <CalendarClock size={32} />
+          <EmptyState icon={CalendarClock}>
             <h2>{t("No customers are due right now.")}</h2>
             <p>
               {t(
                 "Opportunities appear after at least three completed visit days establish a customer’s typical return interval.",
               )}
             </p>
-          </div>
+          </EmptyState>
         )}
       </section>
       {result.total > result.opportunities.length && (
