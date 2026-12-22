@@ -57,6 +57,7 @@ jobs:
         run: node scripts/check-deploy-target.mjs
       - name: Build application before changing the database
         env:
+          APP_DEPLOYMENT_ID: build-${{ github.run_id }}-${{ github.run_attempt }}
           EXPECTED_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           EXPECTED_APP_ORIGIN: ${{ vars.APP_ORIGIN }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  // Prefer host routing when available. Prebuilt deployments get a unique CI ID.
+  deploymentId: process.env.NEXT_DEPLOYMENT_ID || process.env.APP_DEPLOYMENT_ID,
   poweredByHeader: false,
   devIndicators: false,
   experimental: { serverActions: { bodySizeLimit: "3mb" } },
