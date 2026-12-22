@@ -1,3 +1,4 @@
+import { SubscriptionPanel } from "@/components/subscription-panel";
 import { WorkspaceLink as Link } from "@/components/workspace-link";
 import Image from "next/image";
 import { ArrowUpRight, Globe, LockKeyhole } from "lucide-react";
@@ -41,6 +42,9 @@ export default async function Settings({
           {t("Preview customer page")} <ArrowUpRight size={16} />
         </Link>
       </div>
+      {!b.supportMode && b.role === "owner" && (
+        <SubscriptionPanel target={{ slug }} pt={locale === "pt"} />
+      )}
       <div className="settings-grid">
         <div>
           <section className="panel">

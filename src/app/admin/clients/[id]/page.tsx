@@ -1,3 +1,4 @@
+import { SubscriptionPanel } from "@/components/subscription-panel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -51,6 +52,7 @@ export default async function ClientPage({
           />
         </div>
       </div>
+      <SubscriptionPanel target={{ client }} />
       <div className="platform-detail-grid">
         <div>
           <section className="panel">
