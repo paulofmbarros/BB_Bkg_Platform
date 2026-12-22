@@ -13,11 +13,22 @@ const row = z.object({
   pending: amount.int(),
 });
 type Row = z.infer<typeof row>;
+const demandCell = z.object({
+  weekday: z.number().int().min(1).max(7),
+  hr: z.number().int().min(0).max(23),
+  bookings: amount.int(),
+  available: amount,
+  booked: amount,
+  open_days: amount.int(),
+});
+export type DemandCell = z.infer<typeof demandCell>;
+
 export const capacitySchema = z.object({
   start: z.iso.date(),
   end: z.iso.date(),
   previous: z.iso.date(),
   rows: row.array(),
+  demand: demandCell.array(),
 });
 
 // Aggregate staff-seconds first. A short shift must not carry the same
@@ -48,7 +59,7 @@ export function totals(rows: Row[]) {
 }
 
 export function capacityReport(value: unknown) {
-  const { start, end, previous, rows } = capacitySchema.parse(value);
+  const { start, end, previous, rows, demand } = capacitySchema.parse(value);
   const selected = rows.filter((r) => r.d >= start);
   const names = new Map(selected.map((r) => [r.id, r.display_name]));
   const team = Array.from(names, ([id, name]) => ({
@@ -66,6 +77,7 @@ export function capacityReport(value: unknown) {
     previous,
     team,
     days,
+    demand,
     current: totals(selected),
     prior: totals(rows.filter((r) => r.d < start)),
   };

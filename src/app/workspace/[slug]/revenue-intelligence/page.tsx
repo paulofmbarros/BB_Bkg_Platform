@@ -1,3 +1,4 @@
+import { DemandHeatmap } from "@/components/demand-heatmap";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -38,7 +39,7 @@ export default async function Intelligence({
   });
   if (error?.code === "42501") notFound();
   if (error) throw new Error("Could not load capacity.");
-  const { current, prior, team, days, start, end, previous } =
+  const { current, prior, team, days, start, end, previous, demand } =
     capacityReport(data);
   const locale = localeOrEnglish(tenant.workspace_locale);
   const pt = locale === "pt";
@@ -188,6 +189,12 @@ export default async function Intelligence({
             </p>
           )}
         </section>
+        <DemandHeatmap
+          key={start + end}
+          cells={demand}
+          locale={locale}
+          period={range(start, end)}
+        />
         <section className="panel capacity-team">
           <h2>{pt ? "Por profissional" : "By team member"}</h2>
           {!team.length && (

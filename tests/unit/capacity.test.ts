@@ -41,6 +41,7 @@ it("weights unequal shifts, separates pending value and reports out-of-hours tim
 });
 it("preserves closed days and isolates the preceding period", () => {
   const report = capacityReport({
+    demand: [],
     start: row.d,
     end: "2026-12-27",
     previous: "2026-12-14",

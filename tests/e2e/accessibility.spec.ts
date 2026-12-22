@@ -30,6 +30,20 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
       await report.getByLabel("Date", { exact: true }).fill("2028-02-14");
       await report.getByRole("button", { name: "View report" }).click();
       await expect(daily.locator("tbody tr")).toHaveCount(29);
+      const demand = page.getByRole("region", {
+        name: "Demand by weekday and hour",
+      });
+      await expect(
+        demand.getByRole("table", { name: "Appointment starts" }),
+      ).toBeVisible();
+      await demand
+        .getByRole("button", { name: "Utilization", exact: true })
+        .click();
+      const grid = demand.getByRole("table", { name: "Utilization" });
+      const cell = grid.getByRole("button").first();
+      await cell.click();
+      await expect(cell).toHaveAttribute("aria-pressed", "true");
+      await expect(demand.getByText("Days open")).toBeVisible();
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(
         report.getByRole("heading", { name: "Revenue per available hour" }),
