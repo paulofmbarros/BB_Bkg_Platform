@@ -61,7 +61,7 @@ export default async function WorkspaceLayout({
               </Link>
             </div>
           </header>
-          <main id="main-content" className="main-content">
+          <main tabIndex={-1} id="main-content" className="main-content">
             {children}
           </main>
           <footer className="workspace-footer">

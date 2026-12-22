@@ -323,3 +323,94 @@ test("mobile navigation and the customer page fit a narrow screen", async ({
     fullPage: true,
   });
 });
+
+test("mobile menu isolates focus, dismisses and restores the trigger", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await login(page);
+  const trigger = page.getByRole("button", { name: "Open menu" });
+  const drawer = page.getByRole("dialog", { name: "Main navigation" });
+  const close = page.getByRole("button", { name: "Close menu" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(drawer).toBeVisible();
+  await expect(close).toHaveCount(1);
+  await expect(close).toBeFocused();
+  await page.screenshot({ path: "test-results/menu-narrow.png" });
+  expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(drawer.getByRole("link", { name: "Overview" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(await drawer.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  expect(
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).overflow,
+    ),
+  ).toBe("hidden");
+  await page.keyboard.press("Tab");
+  await expect(drawer.getByRole("link", { name: "Overview" })).toBeFocused();
+  await page.locator("#main-content").evaluate((el) => el.focus());
+  await expect(drawer.getByRole("link", { name: "Overview" })).toBeFocused();
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include("#workspace-menu")
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.click();
+  await page.mouse.click(313, 200);
+  await expect(drawer).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await close.click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(drawer).toBeHidden();
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).overflow,
+    ),
+  ).not.toBe("hidden");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+});
+
+test("staff can skip navigation and mobile links respect their role", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "staff");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  const open = page.getByRole("button", { name: "Open menu" });
+  await open.click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByRole("link", { name: /Revenue/ })).toHaveCount(0);
+  await drawer.getByRole("link", { name: "Calendar" }).click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(drawer).toBeHidden();
+  await open.click();
+  await expect(drawer.getByRole("link", { name: "Calendar" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
