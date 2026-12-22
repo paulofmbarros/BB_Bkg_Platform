@@ -36,6 +36,12 @@ test("guest books on mobile, owner reschedules, guest cancels, and links stay pr
     }
     await expect(page.locator(".time-slot").first()).toBeVisible();
     await page.locator(".time-slot").first().click();
+    const recap = page.locator(".booking-summary");
+    await expect(recap).toContainText("45 min");
+    await expect(recap).toContainText(
+      await page.locator("select option:checked").last().innerText(),
+    );
+    await expect(recap).toContainText("€28");
     await page.getByLabel("Your name").fill(name);
     await page.getByLabel("Email address").fill(email);
     expect(
@@ -84,6 +90,23 @@ test("guest books on mobile, owner reschedules, guest cancels, and links stay pr
     await expect(
       page.getByRole("heading", { name: "Your time is reserved." }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Choose another time" }).click();
+    const picker = page.getByLabel("Date", { exact: true });
+    await expect(picker).toHaveValue(day);
+    await picker.fill(addDays(day, 7));
+    await page.locator(".time-slot").first().click();
+    await expect(page.locator(".visit-review")).toContainText(
+      "The appointment date will change.",
+    );
+    await expect(page.locator(".visit-review")).toContainText(
+      "Proposed appointment",
+    );
+    await page.getByRole("button", { name: "Choose another time" }).click();
+    await page.getByRole("button", { name: "Choose another time" }).click();
+    await expect(picker).toHaveValue(day);
+    await expect(
+      page.getByRole("button", { name: "Confirm new time" }),
+    ).toBeDisabled();
     await page.goto("http://127.0.0.1:3000/login");
     await page
       .getByLabel("Email address")
@@ -113,9 +136,15 @@ test("guest books on mobile, owner reschedules, guest cancels, and links stay pr
       fullPage: true,
     });
     await card.getByRole("button", { name: "Reschedule", exact: true }).click();
-    await card.getByLabel("Date", { exact: true }).fill(day);
+    await expect(card.getByLabel("Date", { exact: true })).toHaveValue(day);
     await expect(card.locator(".time-slot").first()).toBeVisible();
     await card.locator(".time-slot").first().click();
+    await expect(card.locator(".visit-review")).toContainText(
+      "Current appointment",
+    );
+    await expect(card.locator(".visit-review")).not.toContainText(
+      "date will change",
+    );
     await card.getByRole("button", { name: "Save new time" }).click();
     await expect(card.getByRole("status")).toHaveText("Appointment updated.");
     const moved = await db
@@ -177,4 +206,67 @@ test("public API rejects foreign origins, unknown domains, and private workspace
     .select("id")
     .eq("tenant_id", A);
   expect(privateRows.error).toBeNull();
+});
+
+test("closed dates offer a real next date without losing booking details", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(
+    origin + "/book?service=10000000-0000-4000-8000-000000000001",
+  );
+  const date = page.getByLabel("Date", { exact: true });
+  const today = shopDate();
+  const sunday = addDays(today, 7 - new Date(today + "T12:00Z").getUTCDay());
+  await page.getByLabel("Your name").fill("Synthetic Guest");
+  await page.getByLabel("Email address").fill("slot@example.test");
+  await date.fill(sunday);
+  await expect(
+    page.getByText("The shop is closed on this weekday."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Show next date/ }).click();
+  await expect(date).not.toHaveValue(sunday);
+  await expect(page.locator(".time-slot").first()).toBeVisible();
+  await expect(page.getByLabel("Your name")).toHaveValue("Synthetic Guest");
+  await expect(page.getByLabel("Email address")).toHaveValue(
+    "slot@example.test",
+  );
+  await expect(
+    page.getByRole("button", { name: "Confirm appointment" }),
+  ).toBeDisabled();
+});
+
+test("same-day barber alternative preserves details and clears the old time", async ({
+  page,
+}) => {
+  const today = shopDate();
+  const day = addDays(today, 9 - new Date(today + "T12:00Z").getUTCDay());
+  let unavailable = "";
+  await page.route("**/api/booking?*", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("day") === day && params.get("staff") === unavailable)
+      return route.fulfill({ json: [] });
+    return route.continue();
+  });
+  await page.goto(
+    origin + "/book?service=10000000-0000-4000-8000-000000000001",
+  );
+  const barber = page.getByRole("combobox", { name: "Barber", exact: true });
+  unavailable = await barber.inputValue();
+  const picker = page.getByLabel("Date", { exact: true });
+  await picker.fill(addDays(day, 1));
+  await page.locator(".time-slot").first().click();
+  await page.getByLabel("Your name").fill("Test Guest");
+  await picker.fill(day);
+  await page.getByRole("button", { name: /Show times for/ }).click();
+  await expect(barber).not.toHaveValue(unavailable);
+  await expect(picker).toHaveValue(day);
+  await expect(page.getByLabel("Your name")).toHaveValue("Test Guest");
+  await expect(
+    page.getByRole("button", { name: "Confirm appointment" }),
+  ).toBeDisabled();
+  await page.locator(".time-slot").first().click();
+  await expect(page.locator(".booking-summary")).toContainText(
+    await page.locator("select option:checked").last().innerText(),
+  );
 });

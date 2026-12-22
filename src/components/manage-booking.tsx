@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { RescheduleReview } from "./visit-review";
+import type { Slot } from "@/modules/bookings/types";
 import { SlotPicker } from "./booking-form";
 import {
   appointmentDate,
@@ -38,9 +40,10 @@ function BookingReceipt({ token, demo }: { token: string; demo: boolean }) {
     [busy, setBusy] = useState(false),
     [editing, setEditing] = useState(false),
     [day, setDay] = useState(shopDate()),
-    [start, setStart] = useState(""),
+    [proposed, setProposed] = useState<Slot | null>(null),
     [copied, setCopied] = useState(false),
     [paying, setPaying] = useState(false);
+  const start = proposed?.starts_at ?? "";
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/booking", {
@@ -79,7 +82,7 @@ function BookingReceipt({ token, demo }: { token: string; demo: boolean }) {
       if (!response.ok) throw new Error(data.error);
       setReceipt(receiptSchema.parse(data));
       setEditing(false);
-      setStart("");
+      setProposed(null);
     } catch (e) {
       setError(e instanceof Error ? t(e.message) : t("Please try again."));
     } finally {
@@ -227,9 +230,11 @@ function BookingReceipt({ token, demo }: { token: string; demo: boolean }) {
                 <div className="booking-actions">
                   <button
                     className="button secondary"
+                    disabled={busy}
                     onClick={() => {
+                      setDay(shopDate(new Date(receipt.starts_at)));
                       setEditing(!editing);
-                      setStart("");
+                      setProposed(null);
                     }}
                   >
                     {t("Choose another time")}
@@ -260,8 +265,11 @@ function BookingReceipt({ token, demo }: { token: string; demo: boolean }) {
                       day={day}
                       onDay={setDay}
                       selected={start}
-                      onSelect={setStart}
+                      onSelect={(starts_at, ends_at) =>
+                        setProposed(ends_at ? { starts_at, ends_at } : null)
+                      }
                     />
+                    <RescheduleReview original={receipt} proposed={proposed} />
                     <button
                       className="button shop-button"
                       disabled={!start || busy}

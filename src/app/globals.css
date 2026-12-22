@@ -4945,3 +4945,24 @@ body:has(.workspace-drawer[open]) {
 .mix-bars > div:last-child .capacity-track span {
   background: #49688a;
 }
+
+.slot-alternatives,
+.visit-review {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.slot-alternatives .button {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  padding: 12px;
+}
+.visit-review > div {
+  display: grid;
+  border-inline-start: 3px solid currentColor;
+  padding-inline-start: 12px;
+}
