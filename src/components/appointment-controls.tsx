@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { changeAppointment } from "@/modules/bookings/actions";
 import { shopDate } from "@/modules/bookings/types";
+import { RescheduleReview } from "./visit-review";
+import type { Slot } from "@/modules/bookings/types";
 import { SlotPicker } from "./booking-form";
 import { useTranslations } from "@/i18n/provider";
 export function AppointmentControls({
@@ -29,7 +31,8 @@ export function AppointmentControls({
     [ok, setOk] = useState(false),
     [editing, setEditing] = useState(false),
     [day, setDay] = useState(shopDate()),
-    [start, setStart] = useState("");
+    [proposed, setProposed] = useState<Slot | null>(null);
+  const start = proposed?.starts_at ?? "";
   async function change(action: string) {
     setBusy(true);
     setNotice("");
@@ -69,7 +72,12 @@ export function AppointmentControls({
           <>
             <button
               className="button secondary"
-              onClick={() => setEditing(!editing)}
+              disabled={busy}
+              onClick={() => {
+                setDay(shopDate(new Date(startsAt)));
+                setProposed(null);
+                setEditing(!editing);
+              }}
             >
               {t("Reschedule")}
             </button>
@@ -119,7 +127,13 @@ export function AppointmentControls({
             day={day}
             onDay={setDay}
             selected={start}
-            onSelect={setStart}
+            onSelect={(starts_at, ends_at) =>
+              setProposed(ends_at ? { starts_at, ends_at } : null)
+            }
+          />
+          <RescheduleReview
+            original={{ starts_at: startsAt, ends_at: endsAt }}
+            proposed={proposed}
           />
           <button
             className="button primary"

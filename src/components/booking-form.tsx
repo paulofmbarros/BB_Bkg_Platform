@@ -1,5 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { VisitReview } from "./visit-review";
+import {
+  loadSlots,
+  SlotAlternatives,
+  type Alternatives,
+} from "./slot-alternatives";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PublicShop } from "@/modules/businesses/public-shop";
@@ -7,7 +13,6 @@ import {
   addDays,
   shopDate,
   slotLabel,
-  slotSchema,
   type Slot,
 } from "@/modules/bookings/types";
 import { money } from "@/lib/format";
@@ -22,16 +27,17 @@ export function SlotPicker({
   onSelect,
   refresh = 0,
   api = "/api/booking",
+  ...alternatives
 }: {
   service: string;
   staff: string;
   day: string;
   onDay: (day: string) => void;
   selected: string;
-  onSelect: (slot: string) => void;
+  onSelect: (slot: string, end?: string) => void;
   refresh?: number;
   api?: string;
-}) {
+} & Alternatives) {
   const t = useTranslations();
   const locale = useLocale();
   const requestKey = JSON.stringify([service, staff, day, refresh, api]);
@@ -40,20 +46,17 @@ export function SlotPicker({
     slots: Slot[];
     error: string;
   } | null>(null);
-  const loading = !!service && !!staff && !!day && result?.key !== requestKey;
+  const today = shopDate();
+  const lastDay = addDays(today, 90);
+  const validDay = !!day && day >= today && day <= lastDay;
+  const loading =
+    !!service && !!staff && validDay && result?.key !== requestKey;
   const slots = result?.key === requestKey ? result.slots : [];
   const error = result?.key === requestKey ? result.error : "";
   useEffect(() => {
-    if (!service || !staff || !day) return;
+    if (!service || !staff || !validDay) return;
     const controller = new AbortController();
-    fetch(`${api}?${new URLSearchParams({ service, staff, day })}`, {
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error);
-        return slotSchema.array().parse(data);
-      })
+    loadSlots(api, service, staff, day, controller.signal)
       .then((slots) => {
         if (!controller.signal.aborted)
           setResult({ key: requestKey, slots, error: "" });
@@ -70,7 +73,7 @@ export function SlotPicker({
           });
       });
     return () => controller.abort();
-  }, [service, staff, day, refresh, api, requestKey, t]);
+  }, [service, staff, day, refresh, api, requestKey, t, validDay]);
   return (
     <div className="slot-picker">
       <label className="field">
@@ -79,8 +82,8 @@ export function SlotPicker({
           type="date"
           required
           value={day}
-          min={shopDate()}
-          max={addDays(shopDate(), 90)}
+          min={today}
+          max={lastDay}
           onChange={(e) => {
             onDay(e.target.value);
             onSelect("");
@@ -98,10 +101,21 @@ export function SlotPicker({
         </p>
       ) : !service || !staff ? (
         <p>{t("Choose your service and barber first.")}</p>
+      ) : !validDay ? (
+        <p role="status">{t("Choose a service, barber and valid date.")}</p>
       ) : slots.length === 0 ? (
-        <p role="status" className="empty-times">
-          {t("No times available. Try another day or barber.")}
-        </p>
+        <SlotAlternatives
+          key={requestKey}
+          {...alternatives}
+          api={api}
+          staff={staff}
+          service={service}
+          day={day}
+          onDay={(d) => {
+            onSelect("");
+            onDay(d);
+          }}
+        />
       ) : (
         <fieldset className="slot-fieldset">
           <legend>{t("Available times")}</legend>
@@ -112,7 +126,7 @@ export function SlotPicker({
                 type="button"
                 className={`time-slot ${selected === slot.starts_at ? "selected" : ""}`}
                 aria-pressed={selected === slot.starts_at}
-                onClick={() => onSelect(slot.starts_at)}
+                onClick={() => onSelect(slot.starts_at, slot.ends_at)}
               >
                 {slotLabel(slot.starts_at, locale)}
               </button>
@@ -246,6 +260,15 @@ export function BookingForm({
           selected={start}
           onSelect={setStart}
           refresh={refresh}
+          barbers={barbers}
+          closed={shop.hours.some(
+            (h) =>
+              h.weekday === new Date(day + "T12:00Z").getUTCDay() && !h.enabled,
+          )}
+          onStaff={(id) => {
+            setStart("");
+            setStaff(id);
+          }}
         />
       </div>
       <div className="booking-step">
@@ -277,15 +300,11 @@ export function BookingForm({
         </p>
       </div>
       <div className="booking-summary">
-        <strong>
-          {selectedService?.name} ·{" "}
-          {money(selectedService?.price_minor ?? 0, locale)}
-        </strong>
-        <p>
-          {start
-            ? `${day} at ${slotLabel(start)}`
-            : t("Choose an available time to continue.")}
-        </p>
+        <VisitReview
+          service={selectedService}
+          barber={barbers.find((b) => b.id === selectedStaff)?.display_name}
+          start={start}
+        />
         {shop.protection_policy.enabled &&
         shop.protection_policy.deposit_rule !== "none" ? (
           <p>
