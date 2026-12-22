@@ -59,7 +59,7 @@ export default async function CustomerProfile({
           may differ from the shop’s full history.
         </p>
       )}
-      {c.role !== "staff" && (
+      {c.access.includes("retention") && c.role !== "staff" && (
         <div className="booking-actions">
           <Link className="button primary" href={`${path}/book`}>
             Book next visit

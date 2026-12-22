@@ -1,3 +1,7 @@
+import { vi } from "vitest";
+import { createHmac } from "node:crypto";
+import { POST } from "../../src/app/api/stripe/subscription/route";
+import { sync } from "../../src/modules/billing/provider";
 import { enrollTestFactor } from "../local-mfa";
 let cleanup: (() => Promise<void>) | undefined;
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
@@ -257,4 +261,157 @@ describe("Platform administration", () => {
       );
     }
   });
+});
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/server", () => ({
+  createSupportClient: () =>
+    createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }),
+}));
+
+it("reconciles signed subscription events without double counting or trusting arrival order", async () => {
+  const code = "fixture-" + id;
+  const customer = "cus_" + id;
+  const invoice = "in_" + id;
+  const secret = "fixture-only";
+  const localFetch = globalThis.fetch;
+  const billing = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false },
+  });
+  const account = async () =>
+    (
+      await billing
+        .from("billing_accounts")
+        .select()
+        .eq("tenant_id", id)
+        .single()
+        .throwOnError()
+    ).data;
+  const event = async (key: string, valid = true) => {
+    const body = JSON.stringify({
+      id: key + id,
+      type: "invoice.paid",
+      data: { object: { customer } },
+    });
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = createHmac("sha256", valid ? secret : "invalid")
+      .update(timestamp + "." + body)
+      .digest("hex");
+    return POST(
+      new Request("http://localhost/api/stripe/subscription", {
+        method: "POST",
+        body,
+        headers: { "stripe-signature": "t=" + timestamp + ",v1=" + signature },
+      }),
+    );
+  };
+  const start = 1796083200,
+    end = 1798761600;
+  const sub = {
+    id: "sub_" + id,
+    status: "active",
+    current_period_start: start,
+    current_period_end: end,
+    cancel_at_period_end: false,
+    items: { data: [{ price: { id: code } }] },
+  };
+  const bill = {
+    id: invoice,
+    subscription: sub.id,
+    charge: "ch_test",
+    status: "paid",
+    currency: "eur",
+    amount_paid: 5000,
+    amount_due: 5000,
+    amount_remaining: 0,
+    created: start,
+    period_start: start,
+    period_end: end,
+    status_transitions: { paid_at: start },
+    lines: { data: [] },
+  };
+  vi.stubEnv("BILLING_STRIPE_KEY", "fixture");
+  vi.stubEnv("BILLING_WEBHOOK_SECRET", secret);
+  let requests = 0;
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = new URL(input instanceof Request ? input.url : input);
+      if (u.hostname !== "api.stripe.com") return localFetch(input, init);
+      requests++;
+      const data =
+        u.pathname === "/v1/subscriptions"
+          ? [sub]
+          : u.pathname === "/v1/invoices"
+            ? [bill]
+            : [
+                {
+                  id: "refund",
+                  amount: 500,
+                  status: "succeeded",
+                  created: end,
+                },
+              ];
+      return Response.json({ data, has_more: false });
+    },
+  );
+  try {
+    sql(`insert into public.billing_plans(code,label,features,monthly_minor,price_id) values ('${code}','Fixture','{booking}',5000,'${code}');
+ update public.billing_accounts set customer_id='${customer}',pending='${code}',enforce=true where tenant_id='${id}';`);
+    expect((await event("fake", false)).status).toBe(400);
+    expect(requests).toBe(0);
+    expect((await event("first")).status).toBe(200);
+    expect((await account()).state).toBe("active");
+    const count = requests;
+    await event("first");
+    expect(requests).toBe(count);
+    sub.status = "past_due";
+    await event("older");
+    expect((await account()).state).toBe("past_due");
+    expect((await owner.from("billing_invoices").select()).error).toBeTruthy();
+    const result = await billing
+      .from("billing_invoices")
+      .select()
+      .eq("tenant_id", id)
+      .throwOnError();
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0].adjustments).toHaveLength(1);
+    Object.assign(bill, {
+      status: "open",
+      amount_remaining: 5000,
+      amount_paid: 0,
+      attempt_count: 1,
+      status_transitions: { paid_at: null },
+    });
+    await sync(id);
+    await sync(id);
+    const notices = () =>
+      billing
+        .from("billing_notices")
+        .select()
+        .eq("tenant_id", id)
+        .is("resolved_at", null)
+        .throwOnError();
+    expect((await notices()).data).toHaveLength(1);
+    Object.assign(bill, {
+      status: "paid",
+      amount_remaining: 0,
+      amount_paid: 5000,
+      status_transitions: { paid_at: end },
+    });
+    sub.status = "active";
+    await sync(id);
+    expect((await notices()).data).toHaveLength(0);
+    sub.status = "canceled";
+    await sync(id);
+    expect((await account()).state).toBe("canceled");
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    sql(
+      `update public.billing_accounts set plan='legacy',pending=null where tenant_id='${id}';delete from public.billing_plans where code='${code}';`,
+    );
+  }
 });

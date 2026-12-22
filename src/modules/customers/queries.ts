@@ -106,7 +106,7 @@ export async function getCustomer(
   if (segmentation?.error)
     throw new Error("Could not load the customer segment.");
   const health =
-    context.role !== "staff"
+    context.access.includes("retention") && context.role !== "staff"
       ? await context.db
           .from("customer_retention_health")
           .select("*")

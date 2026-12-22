@@ -24,6 +24,7 @@ export const requireTenant = cache(async (slug: string) => {
       tenant,
       user,
       role: "owner" as const,
+      access: [] as string[],
       supportMode: true as const,
     };
   const { data: membership } = await db
@@ -34,10 +35,16 @@ export const requireTenant = cache(async (slug: string) => {
     .eq("active", true)
     .single();
   if (!membership) notFound();
+  const { data: access, error: accessError } = await db.rpc(
+    "subscription_access",
+    { p_tenant: tenant.id },
+  );
+  if (accessError) throw new Error("Cannot verify workspace access.");
   return {
     db,
     tenant,
     user,
+    access,
     role: membership.role,
     supportMode: false as const,
   };

@@ -162,6 +162,10 @@ The [remaining implementation plan](phase-5-5.md) covers daily operations, custo
 
 Booking and rescheduling corrections are implemented. Guests and owners can review full appointment details before booking. Rescheduling starts on the reserved Lisbon date and flags date changes. When a date has no openings, the picker checks the next seven days within the booking window. New bookings can also suggest another eligible barber on the same day. Suggestions require an explicit time selection.
 
+## Phase 5.6 — Barbershop subscriptions and feature access
+
+The [subscription phase](phase-5-6.md) adds plan assignment, per-shop feature controls and monthly invoice tracking to the platform admin workspace. Local verification is complete. Follow the [release runbook](subscription-release.md) for Stripe test mode, staging and the first consenting shop before expanding enrollment.
+
 ## Phase 6 — Noma Copilot
 
 ### Goal

@@ -36,7 +36,7 @@ export default async function Overview({
   const [brief, rebooking, signals] = await Promise.all([
     getBusinessBrief(b, now),
     getRebookingOpportunitySummary(b),
-    getDailySignals(b, now),
+    b.access.includes("intelligence") ? getDailySignals(b, now) : null,
   ]);
   const locale = b.supportMode
     ? "en"
@@ -311,20 +311,22 @@ export default async function Overview({
               {t("completed today · not collected revenue")}
             </small>
           </div>
-          {!b.supportMode && b.role !== "staff" && (
-            <Link
-              href={`/workspace/${slug}/opportunities/rebooking`}
-              className={rebooking.count ? "has-opportunity" : ""}
-            >
-              <RefreshCcw size={19} />
-              <span>{t("Customers due")}</span>
-              <strong>{rebooking.count}</strong>
-              <small>
-                {money(rebooking.potential_value_minor, locale)}{" "}
-                {t("potential service value")}
-              </small>
-            </Link>
-          )}
+          {b.access.includes("retention") &&
+            !b.supportMode &&
+            b.role !== "staff" && (
+              <Link
+                href={`/workspace/${slug}/opportunities/rebooking`}
+                className={rebooking.count ? "has-opportunity" : ""}
+              >
+                <RefreshCcw size={19} />
+                <span>{t("Customers due")}</span>
+                <strong>{rebooking.count}</strong>
+                <small>
+                  {money(rebooking.potential_value_minor, locale)}{" "}
+                  {t("potential service value")}
+                </small>
+              </Link>
+            )}
         </div>
         <div className="brief-agenda">
           <div className="brief-agenda-heading">

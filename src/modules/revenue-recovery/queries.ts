@@ -20,7 +20,12 @@ export async function getRevenueRecovery(
   } = {},
 ) {
   const context = await requireTenant(slug);
-  if (context.supportMode || context.role === "staff") notFound();
+  if (
+    !context.access.includes("recovery") ||
+    context.supportMode ||
+    context.role === "staff"
+  )
+    notFound();
 
   const today = shopDate();
   const month =

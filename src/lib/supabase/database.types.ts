@@ -406,6 +406,283 @@ export type Database = {
           },
         ]
       }
+      billing_accounts: {
+        Row: {
+          actor: string | null
+          cancel_at_end: boolean
+          customer_id: string | null
+          enforce: boolean
+          locked_until: string | null
+          overrides: Json
+          pending: string | null
+          period_end: string | null
+          period_start: string | null
+          plan: string
+          reason: string
+          revision: number
+          state: string
+          subscription_id: string | null
+          sync_error: boolean
+          synced_at: string | null
+          tenant_id: string
+        }
+        Insert: {
+          actor?: string | null
+          cancel_at_end?: boolean
+          customer_id?: string | null
+          enforce?: boolean
+          locked_until?: string | null
+          overrides?: Json
+          pending?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          plan?: string
+          reason?: string
+          revision?: number
+          state?: string
+          subscription_id?: string | null
+          sync_error?: boolean
+          synced_at?: string | null
+          tenant_id: string
+        }
+        Update: {
+          actor?: string | null
+          cancel_at_end?: boolean
+          customer_id?: string | null
+          enforce?: boolean
+          locked_until?: string | null
+          overrides?: Json
+          pending?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          plan?: string
+          reason?: string
+          revision?: number
+          state?: string
+          subscription_id?: string | null
+          sync_error?: boolean
+          synced_at?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_accounts_pending_fkey"
+            columns: ["pending"]
+            isOneToOne: false
+            referencedRelation: "billing_plans"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "billing_accounts_plan_fkey"
+            columns: ["plan"]
+            isOneToOne: false
+            referencedRelation: "billing_plans"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "billing_accounts_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      billing_events: {
+        Row: {
+          id: string
+          processed_at: string | null
+          received_at: string
+          tenant_id: string
+        }
+        Insert: {
+          id: string
+          processed_at?: string | null
+          received_at?: string
+          tenant_id: string
+        }
+        Update: {
+          id?: string
+          processed_at?: string | null
+          received_at?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_events_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "billing_accounts"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
+      }
+      billing_history: {
+        Row: {
+          actor: string | null
+          after_change: Json
+          before_change: Json | null
+          changed_at: string
+          id: number
+          reason: string
+          tenant_id: string
+        }
+        Insert: {
+          actor?: string | null
+          after_change: Json
+          before_change?: Json | null
+          changed_at?: string
+          id?: never
+          reason: string
+          tenant_id: string
+        }
+        Update: {
+          actor?: string | null
+          after_change?: Json
+          before_change?: Json | null
+          changed_at?: string
+          id?: never
+          reason?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_history_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "billing_accounts"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
+      }
+      billing_invoices: {
+        Row: {
+          adjustments: Json
+          balance: number
+          currency: string
+          due: number
+          due_at: string
+          failed_at: string | null
+          id: string
+          paid: number
+          paid_at: string | null
+          period_end: string
+          period_start: string
+          retry_at: string | null
+          status: string
+          tenant_id: string
+          url: string | null
+        }
+        Insert: {
+          adjustments?: Json
+          balance: number
+          currency?: string
+          due: number
+          due_at: string
+          failed_at?: string | null
+          id: string
+          paid: number
+          paid_at?: string | null
+          period_end: string
+          period_start: string
+          retry_at?: string | null
+          status: string
+          tenant_id: string
+          url?: string | null
+        }
+        Update: {
+          adjustments?: Json
+          balance?: number
+          currency?: string
+          due?: number
+          due_at?: string
+          failed_at?: string | null
+          id?: string
+          paid?: number
+          paid_at?: string | null
+          period_end?: string
+          period_start?: string
+          retry_at?: string | null
+          status?: string
+          tenant_id?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_invoices_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "billing_accounts"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
+      }
+      billing_notices: {
+        Row: {
+          acknowledged_at: string | null
+          first_failed_at: string
+          invoice_id: string
+          resolved_at: string | null
+          tenant_id: string
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          first_failed_at?: string
+          invoice_id: string
+          resolved_at?: string | null
+          tenant_id: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          first_failed_at?: string
+          invoice_id?: string
+          resolved_at?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_notices_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: true
+            referencedRelation: "billing_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_notices_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "billing_accounts"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
+      }
+      billing_plans: {
+        Row: {
+          code: string
+          currency: string
+          features: string[]
+          label: string
+          monthly_minor: number | null
+          price_id: string | null
+        }
+        Insert: {
+          code: string
+          currency?: string
+          features: string[]
+          label: string
+          monthly_minor?: number | null
+          price_id?: string | null
+        }
+        Update: {
+          code?: string
+          currency?: string
+          features?: string[]
+          label?: string
+          monthly_minor?: number | null
+          price_id?: string | null
+        }
+        Relationships: []
+      }
       business_hours: {
         Row: {
           break_end: string | null
@@ -1966,6 +2243,7 @@ export type Database = {
         }
         Returns: string
       }
+      subscription_access: { Args: { p_tenant: string }; Returns: string[] }
       undo_customer_link: {
         Args: { p_link: string; p_tenant: string }
         Returns: undefined

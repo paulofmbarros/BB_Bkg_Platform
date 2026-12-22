@@ -22,8 +22,9 @@ export default async function Intelligence({
   }>;
 }) {
   const { slug } = await params;
-  const { db, tenant, supportMode, role } = await requireTenant(slug);
-  if (supportMode || role === "staff") notFound();
+  const { db, tenant, access, supportMode, role } = await requireTenant(slug);
+  if (!access.includes("intelligence") || supportMode || role === "staff")
+    notFound();
   const filters = await searchParams;
   const period = z
     .enum(["day", "week", "month"])
