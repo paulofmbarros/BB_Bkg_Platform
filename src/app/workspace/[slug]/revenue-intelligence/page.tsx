@@ -1,3 +1,4 @@
+import { BreakEven } from "@/components/break-even";
 import { RetentionIndicators } from "@/components/retention-indicators";
 import { ServiceMix } from "@/components/service-mix";
 import { DemandHeatmap } from "@/components/demand-heatmap";
@@ -207,6 +208,17 @@ export default async function Intelligence({
             </p>
           )}
         </section>
+        <BreakEven
+          slug={slug}
+          pt={pt}
+          date={date}
+          monthly={period === "month"}
+          earned={current.earned}
+          completed={team.reduce((n, m) => n + m.performance.completed, 0)}
+          openDays={
+            days.filter((d) => d.day >= today && d.available > 0).length
+          }
+        />
         <DemandHeatmap
           key={start + end}
           cells={demand}

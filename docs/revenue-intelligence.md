@@ -24,6 +24,14 @@ For example, a 10:15 opening has a 09:45 contact cutoff. It appears before a 10:
 
 For example, 16 booked hours across 24 available staff hours produce 66.7% utilization and eight unused hours. If completed services total €800, revenue per available hour is €33.33.
 
+## Monthly break-even
+
+Choose **View month** from a day or week, or run a monthly report. Owners and managers can save costs separately for each shop and month. New months start without a target. Enter fixed costs in euros and variable costs as a percentage of sales, using the same basis as the appointment prices. Avoid counting a cost twice.
+
+For example, €2,400 in fixed costs and 20% variable costs leave €0.80 per euro to cover fixed costs. The monthly target is €2,400 ÷ 0.80 = €3,000, rounded up to the nearest cent. After 60 completed visits worth €1,800, the shop has reached 60% of its target. The remaining €1,200 requires about 40 more visits at the €30 average ticket. With nine scheduled working days left, aim for five visits per day.
+
+Only completed services contribute. The estimate measures service value, not collected payments or accounting profit. Confirmed visits are shown separately in the capacity report. A zero target has no progress percentage. Without a positive ticket the visit estimate is unavailable. Daily targets count each date with scheduled capacity once, including today and fully booked days. They do not guarantee that enough slots remain.
+
 ## Demand by weekday and hour
 
 Choose a day, week or month and select **View report**. The heatmap groups the selected period by Lisbon weekday and hour across the team. It measures observed bookings. It cannot estimate requests that were turned away.
