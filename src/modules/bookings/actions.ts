@@ -33,6 +33,7 @@ export async function changeAppointment(
           ? error.message
           : "You cannot change this appointment.",
     };
+  revalidatePath(`/workspace/${slug}`);
   revalidatePath(`/workspace/${slug}/calendar`);
   revalidatePath(`/workspace/${slug}/customers`);
   const { data: appointment } = await db

@@ -270,3 +270,27 @@ test("same-day barber alternative preserves details and clears the old time", as
     await page.locator("select option:checked").last().innerText(),
   );
 });
+
+test("any available barber assigns a real barber and clears stale times", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const day = addDays(
+    shopDate(),
+    8 - new Date(shopDate() + "T12:00Z").getUTCDay() + 1,
+  );
+  await page.goto(
+    origin + "/book?service=10000000-0000-4000-8000-000000000001&day=" + day,
+  );
+  const barber = page.getByRole("combobox", { name: "Barber", exact: true });
+  await barber.selectOption("any");
+  const time = page.locator(".time-slot").first();
+  await expect(time.locator("small")).toBeVisible();
+  const name = await time.locator("small").innerText();
+  await time.click();
+  await expect(page.locator(".booking-summary")).toContainText(name);
+  await barber.selectOption({ index: 1 });
+  await expect(
+    page.getByRole("button", { name: "Confirm appointment" }),
+  ).toBeDisabled();
+});

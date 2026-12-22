@@ -54,12 +54,13 @@ export function SlotAlternatives({
   const [next, setNext] = useState<Suggestion | null>();
   const [other, setOther] = useState<Suggestion | null>();
   const [failed, setFailed] = useState(false);
-  const ids = closed
-    ? ""
-    : (barbers
-        ?.filter((b) => b.id !== staff)
-        .map((b) => b.id)
-        .join(",") ?? "");
+  const ids =
+    closed && staff !== "any"
+      ? ""
+      : (barbers
+          ?.filter((b) => b.id !== staff)
+          .map((b) => b.id)
+          .join(",") ?? "");
   const last = addDays(shopDate(), 90);
   useEffect(() => {
     const controller = new AbortController();
@@ -94,11 +95,19 @@ export function SlotAlternatives({
       Array.from({ length: 7 }, (_, i) => ({
         day: addDays(day, i + 1),
         staff,
-      })).filter((d) => d.day <= last),
+      }))
+        .filter((d) => d.day <= last)
+        .flatMap((d) =>
+          staff === "any"
+            ? ids.split(",").map((id) => ({ ...d, staff: id }))
+            : [d],
+        ),
       setNext,
     );
     void search(
-      ids ? ids.split(",").map((staff) => ({ day, staff })) : [],
+      ids && staff !== "any"
+        ? ids.split(",").map((staff) => ({ day, staff }))
+        : [],
       setOther,
     );
     return () => controller.abort();

@@ -45,15 +45,18 @@ export function DemandHeatmap({
   const info = (c: DemandCell) => [
     [starts, c.bookings],
     [rate, c.available ? percent.format(c.booked / c.available) : "—"],
-    [pt ? "Horas ocupadas" : "Booked hours", number.format(c.booked / 3600)],
     [
-      pt ? "Horas disponíveis" : "Available hours",
+      pt ? "Horas ocupadas" : "Booked staff-hours",
+      number.format(c.booked / 3600),
+    ],
+    [
+      pt ? "Horas disponíveis" : "Available staff-hours",
       number.format(c.available / 3600),
     ],
     [pt ? "Dias com horário" : "Days open", c.open_days],
   ];
   return (
-    <section className="panel demand" aria-label={title}>
+    <section id="demand" className="panel demand" aria-label={title}>
       <header>
         <div>
           <h2>{title}</h2>
@@ -133,6 +136,27 @@ export function DemandHeatmap({
               ))}
             </dl>
           </div>
+          <details className="demand-list">
+            <summary>{pt ? "Lista por hora" : "Hourly list"}</summary>
+            <ul>
+              {[...cells]
+                .sort((a, b) => key(a.weekday, a.hr) - key(b.weekday, b.hr))
+                .map((cell) => (
+                  <li key={key(cell.weekday, cell.hr)}>
+                    <strong>{label(cell)}</strong> · {starts} {cell.bookings} ·{" "}
+                    {rate}{" "}
+                    {cell.available
+                      ? percent.format(cell.booked / cell.available)
+                      : "—"}
+                  </li>
+                ))}
+            </ul>
+          </details>
+          <p className="scroll-hint">
+            {pt
+              ? "Deslize para ver a semana →"
+              : "Scroll sideways for the full week →"}
+          </p>
           <div
             className="demand-scroll"
             tabIndex={0}

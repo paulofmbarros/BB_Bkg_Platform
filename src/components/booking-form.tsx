@@ -34,16 +34,20 @@ export function SlotPicker({
   day: string;
   onDay: (day: string) => void;
   selected: string;
-  onSelect: (slot: string, end?: string) => void;
+  onSelect: (slot: string, end?: string, staffId?: string) => void;
   refresh?: number;
   api?: string;
 } & Alternatives) {
   const t = useTranslations();
   const locale = useLocale();
-  const requestKey = JSON.stringify([service, staff, day, refresh, api]);
+  const ids =
+    staff === "any"
+      ? (alternatives.barbers?.map((b) => b.id).join(",") ?? "")
+      : staff;
+  const requestKey = JSON.stringify([service, ids, day, refresh, api]);
   const [result, setResult] = useState<{
     key: string;
-    slots: Slot[];
+    slots: (Slot & { barber: string })[];
     error: string;
   } | null>(null);
   const today = shopDate();
@@ -56,8 +60,22 @@ export function SlotPicker({
   useEffect(() => {
     if (!service || !staff || !validDay) return;
     const controller = new AbortController();
-    loadSlots(api, service, staff, day, controller.signal)
-      .then((slots) => {
+    Promise.all(
+      ids
+        .split(",")
+        .map(async (id) =>
+          (await loadSlots(api, service, id, day, controller.signal)).map(
+            (slot) => ({ ...slot, barber: id }),
+          ),
+        ),
+    )
+      .then((lists) => {
+        const sorted = lists
+          .flat()
+          .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+        const slots = sorted.filter(
+          (slot, i) => !i || slot.starts_at !== sorted[i - 1].starts_at,
+        );
         if (!controller.signal.aborted)
           setResult({ key: requestKey, slots, error: "" });
       })
@@ -73,7 +91,29 @@ export function SlotPicker({
           });
       });
     return () => controller.abort();
-  }, [service, staff, day, refresh, api, requestKey, t, validDay]);
+  }, [ids, service, staff, day, refresh, api, requestKey, t, validDay]);
+  const pt = locale === "pt";
+  const clock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Lisbon",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const groups = Object.groupBy(slots, (slot) => {
+    const h = Number(clock.format(new Date(slot.starts_at)).slice(0, 2));
+    return h < 12
+      ? pt
+        ? "Manhã"
+        : "Morning"
+      : h < 18
+        ? pt
+          ? "Tarde"
+          : "Afternoon"
+        : pt
+          ? "Noite"
+          : "Evening";
+  });
+  const times = slots.map((slot) => clock.format(new Date(slot.starts_at)));
+  const repeat = new Set(times).size !== times.length;
   return (
     <div className="slot-picker">
       <label className="field">
@@ -119,19 +159,37 @@ export function SlotPicker({
       ) : (
         <fieldset className="slot-fieldset">
           <legend>{t("Available times")}</legend>
-          <div className="slot-grid">
-            {slots.map((slot) => (
-              <button
-                key={slot.starts_at}
-                type="button"
-                className={`time-slot ${selected === slot.starts_at ? "selected" : ""}`}
-                aria-pressed={selected === slot.starts_at}
-                onClick={() => onSelect(slot.starts_at, slot.ends_at)}
-              >
-                {slotLabel(slot.starts_at, locale)}
-              </button>
-            ))}
-          </div>
+          {Object.entries(groups).map(([label, group]) => (
+            <div key={label} className="time-group">
+              <strong>{label}</strong>
+              <div className="slot-grid">
+                {group?.map((slot) => (
+                  <button
+                    key={slot.starts_at}
+                    type="button"
+                    className={`time-slot ${selected === slot.starts_at ? "selected" : ""}`}
+                    aria-pressed={selected === slot.starts_at}
+                    onClick={() =>
+                      onSelect(slot.starts_at, slot.ends_at, slot.barber)
+                    }
+                  >
+                    {repeat
+                      ? slotLabel(slot.starts_at, locale)
+                      : clock.format(new Date(slot.starts_at))}
+                    {staff === "any" && (
+                      <small>
+                        {
+                          alternatives.barbers?.find(
+                            (b) => b.id === slot.barber,
+                          )?.display_name
+                        }
+                      </small>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}{" "}
         </fieldset>
       )}
     </div>
@@ -139,9 +197,13 @@ export function SlotPicker({
 }
 export function BookingForm({
   shop,
+  initialDay,
+  initialStaff,
   initialService = "",
 }: {
   shop: PublicShop;
+  initialDay?: string;
+  initialStaff?: string;
   initialService?: string;
 }) {
   const t = useTranslations();
@@ -150,14 +212,34 @@ export function BookingForm({
   const [service, setService] = useState(
     shop.services.some((s) => s.id === initialService)
       ? initialService
-      : (shop.services[0]?.id ?? ""),
+      : (shop.staff
+          .find((b) => b.id === initialStaff)
+          ?.service_ids.find((id) =>
+            shop.services.some((service) => service.id === id),
+          ) ??
+          shop.services[0]?.id ??
+          ""),
   );
   const barbers = shop.staff.filter((s) => s.service_ids.includes(service));
-  const [staff, setStaff] = useState("");
-  const selectedStaff = barbers.some((s) => s.id === staff)
-    ? staff
-    : (barbers[0]?.id ?? "");
-  const [day, setDay] = useState(shopDate()),
+  const [staff, setStaff] = useState(initialStaff ?? "");
+  const [assigned, assign] = useState("");
+  const preference =
+    staff === "any" && barbers.length > 1
+      ? "any"
+      : barbers.some((s) => s.id === staff)
+        ? staff
+        : (barbers[0]?.id ?? "");
+  const selectedStaff = preference === "any" ? assigned : preference;
+  const [day, setDay] = useState(
+      initialDay &&
+        /^\d{4}-\d{2}-\d{2}$/.test(initialDay) &&
+        initialDay >= shopDate() &&
+        initialDay <= addDays(shopDate(), 90) &&
+        Number.isFinite(Date.parse(initialDay)) &&
+        shopDate(new Date(initialDay)) === initialDay
+        ? initialDay
+        : shopDate(),
+    ),
     [start, setStart] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -236,12 +318,19 @@ export function BookingForm({
         <label className="field">
           {t("Barber")}
           <select
-            value={selectedStaff}
+            value={preference}
             onChange={(e) => {
               setStaff(e.target.value);
               setStart("");
             }}
           >
+            {barbers.length > 1 && (
+              <option value="any">
+                {locale === "pt"
+                  ? "Qualquer barbeiro disponível"
+                  : "Any available barber"}
+              </option>
+            )}
             {barbers.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.display_name}
@@ -254,11 +343,14 @@ export function BookingForm({
         <span className="eyebrow">{t("02 · MAKE TIME FOR YOURSELF")}</span>
         <SlotPicker
           service={service}
-          staff={selectedStaff}
+          staff={preference}
           day={day}
           onDay={setDay}
           selected={start}
-          onSelect={setStart}
+          onSelect={(start, _, id) => {
+            setStart(start);
+            assign(id ?? "");
+          }}
           refresh={refresh}
           barbers={barbers}
           closed={shop.hours.some(

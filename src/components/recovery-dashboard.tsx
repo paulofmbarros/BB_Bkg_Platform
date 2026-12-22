@@ -61,7 +61,11 @@ export function RecoveryDashboard({
   ];
   const title = pt ? "Resultados mensais" : "Monthly results";
   return (
-    <section className="panel recovery-dashboard" aria-label={title}>
+    <section
+      id="results"
+      className="panel recovery-dashboard"
+      aria-label={title}
+    >
       <header>
         <h2>
           {title} · {label(current.month)}

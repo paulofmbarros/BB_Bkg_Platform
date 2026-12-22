@@ -414,3 +414,113 @@ test("staff can skip navigation and mobile links respect their role", async ({
     "page",
   );
 });
+
+test("daily priorities, comparison rows and unsaved edits work at phone widths", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await expect(page.locator(".daily-actions a").first()).toBeInViewport();
+  const base = "/workspace/porto-gentlemen";
+  for (const path of [
+    "customers",
+    "services",
+    "settings",
+    "hours",
+    "revenue-recovery",
+    "revenue-protection",
+    "revenue-intelligence",
+  ]) {
+    await page.goto(base + "/" + path);
+    await expect(page.locator("h1").first()).toBeVisible();
+    for (const width of [390, 320, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        ),
+        path + " at " + width,
+      ).toBeLessThanOrEqual(0);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (path === "customers")
+      await expect(page.locator(".customer-row h2").first()).toBeInViewport();
+    if (path === "services") {
+      await page.getByRole("button", { name: "Compact view" }).click();
+      await expect(page.locator(".service-compact")).toHaveCount(0);
+    }
+    if (path === "settings") {
+      await page
+        .locator(".edit-form input:not([type=hidden])")
+        .first()
+        .fill("Preview edits");
+      await expect(page.getByText("Unsaved changes")).toBeVisible();
+    }
+    if (path === "hours") {
+      await page.getByRole("switch").first().click();
+      await expect(page.getByText("Unsaved changes")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Save working hours" }),
+      ).toBeInViewport();
+    }
+  }
+});
+
+test("empty calendar preserves the barber and recovery filters preserve the date", async ({
+  page,
+}) => {
+  await login(page);
+  const base = "/workspace/porto-gentlemen";
+  const staff = "30000000-0000-4000-8000-000000000001";
+  await page.goto(base + "/calendar?day=2020-01-01&staff=" + staff);
+  const next = page.getByRole("link", { name: /Next day with bookings/ });
+  await expect(next).toHaveAttribute("href", new RegExp("staff=" + staff));
+  await next.click();
+  await expect(page.locator(".appointment-confirmed").first()).toBeVisible();
+  await expect(page.locator("select[name=staff]")).toHaveValue(staff);
+  await page.goto(base + "/revenue-recovery");
+  const day = await page.locator("#openings input[type=date]").inputValue();
+  await page.getByRole("link", { name: "Matches only" }).click();
+  await expect(
+    page.getByRole("link", { name: "Show all slots" }),
+  ).toBeVisible();
+  await expect(page.locator("#openings input[type=date]")).toHaveValue(day);
+  await expect(
+    page
+      .locator(".customer-matches summary")
+      .filter({ hasText: "Recommendations (0)" }),
+  ).toHaveCount(0);
+  await page.goto(base + "/opportunities/rebooking");
+  await page.getByRole("link", { name: "Review only" }).click();
+  await expect(page.getByText("No marketing opt-in").first()).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Record outreach" }),
+  ).toHaveCount(0);
+});
+
+test.describe("12-hour schedule controls", () => {
+  test.use({ locale: "en-US", viewport: { width: 320, height: 844 } });
+  test("opening and break times fit the schedule panel", async ({ page }) => {
+    await login(page);
+    await page.goto("/workspace/porto-gentlemen/hours");
+    const fields = page.locator(".time-range input");
+    await expect(fields.first()).toBeVisible();
+    for (const width of [320, 390, 421, 700, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(
+        await fields.evaluateAll((inputs) =>
+          inputs.every((input) => {
+            const bounds = input.getBoundingClientRect();
+            const panel = input.closest(".panel")!.getBoundingClientRect();
+            return (
+              bounds.left >= panel.left &&
+              bounds.right <= panel.right &&
+              bounds.right <= innerWidth
+            );
+          }),
+        ),
+        String(width),
+      ).toBe(true);
+    }
+  });
+});

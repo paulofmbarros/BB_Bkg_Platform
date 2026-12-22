@@ -13,7 +13,17 @@ test("owner reviews explainable rebooking opportunities from the daily brief", a
 
   const opportunity = page.getByRole("link", { name: /Customers due/ });
   await expect(opportunity).toBeVisible();
-  await opportunity.click();
+  const priorities = page.getByRole("region", { name: "Today’s priorities" });
+  await expect(
+    priorities.getByText("Some priorities could not be loaded."),
+  ).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await priorities.getByRole("link", { name: /Review rebooking list/ }).click();
   await expect(page).toHaveURL(
     "/workspace/porto-gentlemen/opportunities/rebooking",
   );
@@ -71,7 +81,10 @@ test("rebooking opportunities follow the Portuguese workspace language", async (
       .getByRole("button", { name: "Sign in to your workspace" })
       .click();
     await expect(page).toHaveURL("/workspace/porto-gentlemen");
-    await page.goto("/workspace/porto-gentlemen/opportunities/rebooking");
+    await page
+      .getByRole("region", { name: "Prioridades de hoje" })
+      .getByRole("link", { name: /Rever remarcações/ })
+      .click();
 
     await expect(
       page.getByRole("heading", {

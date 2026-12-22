@@ -36,6 +36,16 @@ export function Navigation({
 }) {
   const t = useTranslations();
   const pathname = usePathname();
+  useEffect(() => {
+    function focusRecord() {
+      const id = window.location.hash.slice(1);
+      if (!/^(visit|match)-/.test(id)) return;
+      document.getElementById(id)?.focus({ preventScroll: true });
+    }
+    focusRecord();
+    window.addEventListener("hashchange", focusRecord);
+    return () => window.removeEventListener("hashchange", focusRecord);
+  }, [pathname]);
   const [open, setOpen] = useState(false);
   const [pendingPath, setPendingPath] = useState("");
   const base = `/workspace/${slug}`;

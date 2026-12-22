@@ -38,6 +38,12 @@ test("owner applies a deposit policy and resolves an eligible refund", async ({
       page.getByRole("heading", { name: "Protect the appointment, fairly." }),
     ).toBeVisible();
 
+    if (
+      !(await page
+        .locator("#policy")
+        .evaluate((node) => node.hasAttribute("open")))
+    )
+      await page.locator("#policy summary").click();
     await page.getByLabel("Revenue protection enabled").check();
     await page.getByLabel("Deposit rule").selectOption("all");
     await page.getByLabel("Deposit percentage").fill("25");

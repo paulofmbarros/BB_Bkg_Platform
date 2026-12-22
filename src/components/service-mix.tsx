@@ -37,7 +37,11 @@ export function ServiceMix({
   const average = pt ? "Valor médio" : "Average ticket";
   const prior = pt ? "Anterior" : "Previous";
   return (
-    <section className="panel capacity-team service-mix" aria-label={title}>
+    <section
+      id="mix"
+      className="panel capacity-team service-mix"
+      aria-label={title}
+    >
       <header>
         <div>
           <h2>{title}</h2>

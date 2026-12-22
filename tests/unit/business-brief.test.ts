@@ -26,6 +26,7 @@ describe("daily business brief", () => {
     const now = new Date("2026-07-10T10:00:00Z");
     const result = summarizeBusinessDay(
       [
+        appointment("ongoing", "2026-07-10T09:45:00Z", "confirmed"),
         appointment("later", "2026-07-10T15:00:00Z", "confirmed"),
         appointment("next", "2026-07-10T11:00:00Z", "confirmed"),
         appointment("past-confirmed", "2026-07-10T08:00:00Z", "confirmed"),
@@ -39,6 +40,7 @@ describe("daily business brief", () => {
 
     expect(result.day).toBe("2026-07-10");
     expect(result.upcoming.map(({ id }) => id)).toEqual(["next", "later"]);
+    expect(result.ongoing).toBe(1);
     expect(result.outstandingOutcomes).toBe(4);
     expect(result.completedVisits).toBe(1);
     expect(result.completedValueMinor).toBe(3250);

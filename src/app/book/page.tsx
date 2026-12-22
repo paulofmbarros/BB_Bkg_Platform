@@ -15,9 +15,10 @@ export async function generateMetadata() {
 export default async function Book({
   searchParams,
 }: {
-  searchParams: Promise<{ service?: string }>;
+  searchParams: Promise<{ service?: string; staff?: string; day?: string }>;
 }) {
   const shop = await bookingShop();
+  const query = await searchParams;
   const locale = localeOrEnglish(shop.public_locale);
   const t = translator(locale);
   return (
@@ -35,7 +36,9 @@ export default async function Book({
         <p>{t("Your service. Your barber. A time that suits you.")}</p>
         <BookingForm
           shop={shop}
-          initialService={(await searchParams).service}
+          initialService={query.service}
+          initialDay={query.day}
+          initialStaff={query.staff}
         />
       </main>
     </LocaleProvider>

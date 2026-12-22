@@ -31,7 +31,7 @@ export default async function Customers({
           </p>
         </div>
       </div>
-      <section className="panel">
+      <section className="panel directory-search">
         <form className="customer-search">
           {c.segment && (
             <input type="hidden" name="segment" value={c.segment} />
@@ -86,7 +86,6 @@ export default async function Customers({
               </Link>
             ))}
           </nav>
-          <SegmentRules />
         </>
       )}
       <section className="customer-list" aria-label="Customer directory">
@@ -143,6 +142,7 @@ export default async function Customers({
           ))
         )}
       </section>
+      {c.role !== "staff" && <SegmentRules />}
       <CustomerPagination
         page={c.page}
         total={c.total}

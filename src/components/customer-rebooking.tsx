@@ -141,6 +141,12 @@ export function CustomerRebooking({
         </p>
       </section>
       <section className="booking-step">
+        <p className="field-help">
+          {service === options.previousService &&
+          selectedStaff === options.previousStaff
+            ? "Service and barber match the last completed visit."
+            : "Confirm the service and barber with the customer before booking."}
+        </p>
         <label className="field">
           Service
           <select

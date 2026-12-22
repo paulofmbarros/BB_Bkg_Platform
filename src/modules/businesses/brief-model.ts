@@ -37,6 +37,12 @@ export function summarizeBusinessDay(
 
   return {
     day: today,
+    ongoing: todayAppointments.filter(
+      (a) =>
+        a.status === "confirmed" &&
+        new Date(a.starts_at) <= now &&
+        new Date(a.ends_at) > now,
+    ).length,
     upcoming,
     outstandingOutcomes,
     completedVisits: completed.length,
