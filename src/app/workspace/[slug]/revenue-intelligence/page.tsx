@@ -1,3 +1,4 @@
+import { RetentionIndicators } from "@/components/retention-indicators";
 import { ServiceMix } from "@/components/service-mix";
 import { DemandHeatmap } from "@/components/demand-heatmap";
 import Link from "next/link";
@@ -33,7 +34,7 @@ export default async function Intelligence({
     .refine((value) => value >= "1900-01-01" && value <= "9998-12-31")
     .catch(today)
     .parse(filters.date);
-  const { data, error } = await db.rpc("performance_report", {
+  const { data, error } = await db.rpc("intelligence_report", {
     p_tenant: tenant.id,
     p_date: date,
     p_period: period,
@@ -195,6 +196,13 @@ export default async function Intelligence({
           cells={demand}
           locale={locale}
           period={range(start, end)}
+        />
+        <RetentionIndicators
+          data={data}
+          pt={pt}
+          slug={slug}
+          dates={range(start, end)}
+          previousDates={range(previous, addDays(start, -1))}
         />
         <ServiceMix
           key={start + end + "mix"}

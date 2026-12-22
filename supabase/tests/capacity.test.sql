@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(39);
 select ok(not has_function_privilege('anon','public.capacity_report(uuid,date,text)','EXECUTE'),'Anonymous visitors cannot inspect staffing');
 select set_config('request.jwt.claim.sub',user_id::text,true) from public.tenant_memberships
  where tenant_id='11111111-1111-4111-8111-111111111111' and role='owner' and active limit 1;
@@ -60,9 +60,26 @@ select ok((select r @> '{"value":3000,"seconds":2700}' from mix where r->>'prior
 select ok((select r @> '{"value":4500,"seconds":1800,"service_id":"10000000-0000-4000-8000-000000000002"}' from mix where r->>'prior'='true'),'Previous day has separate service totals');
 select ok(not has_function_privilege('anon','public.performance_report(uuid,date,text)','EXECUTE'),'Anonymous visitors cannot inspect service mix');
 select throws_ok($$select public.performance_report('22222222-2222-4222-8222-222222222222','2032-01-05','day')$$,'42501','Not authorized','Performance report tenant isolation');
+create temp table indicators as select public.intelligence_report(tid,'2032-01-05','day')->'retention' r from fixture;
+select ok(r->'current' @> '{"customers":1,"returning":1,"retained":1,"baseline":1,"averageDays":1,"rebooked":1}', 'Return on consecutive Lisbon dates counts once') from indicators;
+select ok(r->'previous' @> '{"customers":1,"returning":0,"averageDays":null,"rebooked":1}', 'First visit has no interval') from indicators;
+select ok(public.intelligence_report(tid,'2032-01-05','week')->'retention'->'current' @> '{"customers":1,"rebooked":0,"averageDays":1}', 'Only the last completed day determines rebooking') from fixture;
+select ok(public.intelligence_report(tid,'2032-04-05','month')->'retention'->'current' @> '{"customers":0,"baseline":0,"averageDays":null}', 'Empty month') from fixture;
+insert into public.appointments(tenant_id,location_id,customer_id,service_id,staff_id,service_name,price_minor,starts_at,ends_at,blocked_until,status)
+ select tid,l.id,cid,'10000000-0000-4000-8000-000000000001',staff,'Retention fixture',3000,t,t+interval '45 minutes',t+interval '1 hour',status
+ from fixture join public.locations l on l.tenant_id=tid cross join (values
+ ('2032-01-06 13:00Z'::timestamptz,'completed'),
+ ('2032-03-06 12:00Z','confirmed'),('2032-03-07 12:00Z','confirmed')) v(t,status);
+select ok(public.intelligence_report(tid,'2032-01-06','day')->'retention'->'current' @> '{"customers":1,"averageDays":1,"rebooked":1}', 'Same-day services count once and day 60 qualifies') from fixture;
+update public.appointments set status='cancelled' from fixture where tenant_id=tid and customer_id=cid and starts_at='2032-03-06 12:00Z';
+select ok(public.intelligence_report(tid,'2032-01-06','day')->'retention'->'current' @> '{"rebooked":0}', 'Cancelled day 60 and confirmed day 61 are excluded') from fixture;
+select ok(public.intelligence_report(tid,'2032-01-06','month')->'retention'->'current' @> '{"customers":1,"returning":0,"averageDays":1}', 'Multiple visits during the first month still count as one new customer') from fixture;
+select ok(not has_function_privilege('anon','public.intelligence_report(uuid,date,text)','EXECUTE'),'Anonymous visitors cannot inspect retention');
+select throws_ok($$select public.intelligence_report('22222222-2222-4222-8222-222222222222','2032-01-05','day')$$,'42501','Not authorized','Retention tenant isolation');
 select set_config('request.jwt.claim.sub',user_id::text,true) from public.tenant_memberships
  where tenant_id='11111111-1111-4111-8111-111111111111' and role='staff' and active limit 1;
 select throws_ok($$select public.capacity_report('11111111-1111-4111-8111-111111111111','2032-01-05','day')$$,'42501','Not authorized','Staff cannot see revenue');
 select throws_ok($$select public.performance_report('11111111-1111-4111-8111-111111111111','2032-01-05','day')$$,'42501','Not authorized','Staff cannot inspect team performance');
+select throws_ok($$select public.intelligence_report('11111111-1111-4111-8111-111111111111','2032-01-05','day')$$,'42501','Not authorized','Staff cannot inspect retention');
 select * from finish();
 rollback;
