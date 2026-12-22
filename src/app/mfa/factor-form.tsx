@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useActionState } from "react";
 import { verifyFactor } from "./actions";
 export function FactorForm({ factorId }: { factorId?: string }) {
@@ -6,14 +7,39 @@ export function FactorForm({ factorId }: { factorId?: string }) {
     id: factorId,
   });
   return (
-    <form action={action}>
+    <form action={action} className="edit-form">
       {state.secret && (
-        <p>
-          Enter this time-based setup key in your authenticator app. Keep it
-          private.
-          <br />
-          <code data-factor={state.id}>{state.secret}</code>
-        </p>
+        <div className="mfa-setup">
+          {state.qrCode && (
+            <>
+              <p>
+                Open your authenticator app, add an account and scan this QR
+                code.
+              </p>
+              <Image
+                unoptimized
+                loading="eager"
+                src={state.qrCode}
+                width={256}
+                height={256}
+                alt="Authenticator setup QR code for Barbershop OS"
+              />
+            </>
+          )}
+          <details open={!state.qrCode}>
+            <summary>
+              {state.qrCode
+                ? "Can’t scan? Enter a setup key"
+                : "Manual setup key"}
+            </summary>
+            <p>Choose a time-based account and enter this private key.</p>
+            <code data-factor={state.id}>{state.secret}</code>
+          </details>
+          <p>
+            Enter the six-digit code from your app below. Keep your setup
+            details private.
+          </p>
+        </div>
       )}
       {state.id ? (
         <>

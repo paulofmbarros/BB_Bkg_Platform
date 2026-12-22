@@ -9,7 +9,7 @@ export default async function MFA() {
   const { data, error } = await db.auth.mfa.listFactors();
   if (error) throw new Error("Cannot load authentication methods.");
   return (
-    <main className="standalone">
+    <main className="standalone mfa-page">
       <h1>Administrator verification</h1>
       <FactorForm factorId={data.totp[0]?.id} />
       <form action={signOut}>
