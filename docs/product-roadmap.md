@@ -164,7 +164,7 @@ Booking and rescheduling corrections are implemented. Guests and owners can revi
 
 ## Phase 5.6 — Barbershop subscriptions and feature access
 
-The [proposed subscription phase](phase-5-6.md) adds plan assignment, per-shop feature controls and monthly invoice tracking to the platform admin workspace. Preserve existing shop access and pilot billing before wider enrollment.
+The [subscription phase](phase-5-6.md) adds plan assignment, per-shop feature controls and monthly invoice tracking to the platform admin workspace. Local verification is complete. Follow the [release runbook](subscription-release.md) for Stripe test mode, staging and the first consenting shop before expanding enrollment.
 
 ## Phase 6 — Noma Copilot
 

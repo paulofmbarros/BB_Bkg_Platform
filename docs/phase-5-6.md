@@ -1,6 +1,6 @@
 # Phase 5.6 — Barbershop subscriptions and feature access
 
-Proposed before Noma Copilot. The platform operator should be able to answer three questions from /admin. What has this shop purchased? What can it use today? Has it paid for the selected billing period?
+Implemented on the subscription branch. The [release runbook](subscription-release.md) tracks provider configuration and pilot requirements. The platform operator should be able to answer three questions from /admin. What has this shop purchased? What can it use today? Has it paid for the selected billing period?
 
 ## 1. Define the offer and preserve existing access
 

@@ -103,6 +103,13 @@ test("platform administration is private and unavailable on shop domains", async
   await page.goto("/admin");
   await expect(page).toHaveURL("/login");
   await login(page, false);
+  await page.goto("/workspace/porto-gentlemen/settings");
+  await expect(page.locator("#subscription")).toContainText("Legacy");
+  await expect(page.getByText("Manage plan and features")).toHaveCount(0);
+  expect((await request.get("/api/billing/reconcile")).status()).toBe(401);
+  expect(
+    (await request.post("/api/stripe/subscription", { data: {} })).status(),
+  ).toBe(400);
   await page.goto("/admin");
   await expect(
     page.getByRole("heading", { name: "This page isn’t available." }),
@@ -130,6 +137,23 @@ test("operator creates, finds and manages a barbershop on desktop and mobile", a
   await expect(page).toHaveURL(/\/admin\/clients\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").pop()!;
   ids.push(id);
+  const billing = page.locator("#subscription");
+  await billing.getByText("Manage plan and features").click();
+  await billing.locator('select[name="mode"]').selectOption("complimentary");
+  await billing.getByLabel("Package").selectOption("essential_v1");
+  await billing.getByLabel("Enforce subscription rules").check();
+  await billing.locator('select[name="intelligence"]').selectOption("on");
+  await billing.getByLabel("Reason for change").fill("Pilot access");
+  await billing.getByRole("button", { name: "Save subscription" }).click();
+  await expect(
+    billing.getByText("Essential", { exact: true }).first(),
+  ).toBeVisible();
+  await page.reload();
+  await billing.getByText("Manage plan and features").click();
+  await expect(billing.locator('select[name="intelligence"]')).toHaveValue(
+    "on",
+  );
+  await billing.getByText("Manage plan and features").click();
   await expect(
     page.getByRole("heading", { name: "Downtown Barbers Test", exact: true }),
   ).toBeVisible();
