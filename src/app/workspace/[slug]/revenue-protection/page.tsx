@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/feedback";
 import {
   BellRing,
   CreditCard,
@@ -184,11 +185,10 @@ export default async function RevenueProtection({
               </article>
             ))
           ) : (
-            <div className="panel calendar-empty">
-              <ShieldCheck size={32} />
+            <EmptyState icon={ShieldCheck}>
               <h3>{t("Nothing needs attention.")}</h3>
               <p>{t("Deposits, refunds and reminders are up to date.")}</p>
-            </div>
+            </EmptyState>
           )}
         </div>
       </section>

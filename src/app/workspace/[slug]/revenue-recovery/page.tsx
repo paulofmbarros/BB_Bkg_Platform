@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/feedback";
 import { RecoveryDashboard } from "@/components/recovery-dashboard";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
@@ -405,15 +406,14 @@ export default async function RevenueRecovery({
             );
           })
         ) : (
-          <div className="panel calendar-empty">
-            <RefreshCw size={32} />
+          <EmptyState icon={RefreshCw}>
             <h2>{t("No cancellation matches right now.")}</h2>
             <p>
               {t(
                 "Future cancellations appear here when they match an active waitlist request.",
               )}
             </p>
-          </div>
+          </EmptyState>
         )}
       </section>
 

@@ -1,0 +1,95 @@
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--neutral-bg);
+}
+.notice > svg {
+  flex: none;
+}
+.status-badge,
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-small);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  background: var(--shop-surface-strong);
+  color: var(--shop-accent-text);
+}
+.status-badge {
+  text-transform: uppercase;
+}
+.status-pill.inactive,
+.risk-standard {
+  background: var(--neutral-bg);
+  color: var(--ink);
+}
+.notice.success,
+.status-completed,
+.health-booked,
+.health-on_track {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.segment-needs_review,
+.health-due_soon,
+.health-needs_review,
+.risk-elevated {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.notice.failure,
+.risk-high,
+.status-no_show,
+.status-cancelled,
+.segment-at_risk,
+.segment-inactive,
+.health-overdue,
+.health-inactive,
+.health-at_risk {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.empty-state,
+.calendar-empty {
+  padding: clamp(var(--space-6), 5vw, 4rem) var(--panel-padding);
+  text-align: center;
+}
+.empty-state > svg {
+  color: var(--green);
+  margin-bottom: var(--space-3);
+}
+:is(.empty-state, .calendar-empty) p {
+  margin: var(--space-2) auto 0;
+  max-width: 48ch;
+  color: var(--muted);
+}
+.recovery-metrics strong,
+.brief-metrics strong,
+.time-range input {
+  font-variant-numeric: tabular-nums;
+}
+@media (forced-colors: active) {
+  .day-toggle input[type="checkbox"] {
+    appearance: auto;
+  }
+  .day-toggle input[type="checkbox"]::after {
+    display: none;
+  }
+  .button,
+  .status-badge,
+  .status-pill,
+  .notice {
+    border: 1px solid CanvasText;
+  }
+}

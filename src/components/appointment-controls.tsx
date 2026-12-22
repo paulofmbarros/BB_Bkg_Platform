@@ -1,4 +1,5 @@
 "use client";
+import { Notice } from "@/components/feedback";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { changeAppointment } from "@/modules/bookings/actions";
@@ -56,14 +57,7 @@ export function AppointmentControls({
   const future = new Date(startsAt) > new Date();
   return (
     <div className="appointment-controls">
-      {notice && (
-        <p
-          role={ok ? "status" : "alert"}
-          className={`notice ${ok ? "success" : "failure"}`}
-        >
-          {notice}
-        </p>
-      )}
+      {notice && <Notice ok={ok}>{notice}</Notice>}
       <div className="booking-actions">
         {future ? (
           <>

@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/feedback";
 import { WorkspaceLink as Link } from "@/components/workspace-link";
 import {
   ArrowRight,
@@ -187,15 +188,14 @@ export default async function RebookingOpportunities({
             );
           })
         ) : (
-          <div className="panel calendar-empty">
-            <CalendarClock size={32} />
+          <EmptyState icon={CalendarClock}>
             <h2>{t("No customers are due right now.")}</h2>
             <p>
               {t(
                 "Opportunities appear after at least three completed visit days establish a customer’s typical return interval.",
               )}
             </p>
-          </div>
+          </EmptyState>
         )}
       </section>
       {result.total > result.opportunities.length && (

@@ -286,6 +286,20 @@ test("mobile navigation and the customer page fit a narrow screen", async ({
   await expect(
     page.getByRole("heading", { name: "Your regular rhythm." }),
   ).toBeVisible();
+  const days = page.locator(".day-toggle");
+  await expect(days).toHaveCount(7);
+  const positions = await days
+    .locator("span")
+    .evaluateAll((labels) =>
+      labels.map((label) => label.getBoundingClientRect().left),
+    );
+  expect(new Set(positions).size).toBe(1);
+  await expect(days.first()).toHaveCSS("min-height", "44px");
+  const field = page.locator(".time-range input").first();
+  await expect(field).toHaveCSS("font-size", "16px");
+  await expect(field).toHaveCSS("border-radius", "8px");
+  await field.focus();
+  await expect(field).toHaveCSS("outline-style", "solid");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
