@@ -1,3 +1,4 @@
+import { RevenueOpportunities } from "@/components/revenue-opportunities";
 import { RetentionIndicators } from "@/components/retention-indicators";
 import { ServiceMix } from "@/components/service-mix";
 import { DemandHeatmap } from "@/components/demand-heatmap";
@@ -203,6 +204,13 @@ export default async function Intelligence({
           slug={slug}
           dates={range(start, end)}
           previousDates={range(previous, addDays(start, -1))}
+        />
+        <RevenueOpportunities
+          slug={slug}
+          pt={pt}
+          today={today}
+          period={range(start, end)}
+          mix={mix}
         />
         <ServiceMix
           key={start + end + "mix"}

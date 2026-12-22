@@ -33,6 +33,16 @@ For example, if beard trims account for 10 of 40 completed visits and €150 of 
 - **Value per service hour** uses the recorded duration of completed services, excluding cleanup. Revenue per available hour uses all available staff hours.
 - **Attendance** divides completed visits by completed visits plus no-shows. Confirmed and cancelled appointments appear separately and do not enter this calculation. Check the visit counts before comparing staff, especially over short periods.
 
+## Revenue opportunities
+
+Owners and managers can review three scenarios. They may overlap when a returning customer fills an opening. The report keeps their values separate and never changes prices, reserves slots or contacts customers.
+
+- **Fill open slots** selects the active paid service with the most completed appointments during the selected period, breaking ties alphabetically. It checks today and the next six Lisbon dates using the booking engine. The busiest opportunity is the earliest day with the most non-overlapping empty slots, valued at the current list price. Cleanup is included and cancellation intervals are excluded. Follow the link to check live availability and customer matches.
+- **Rebook returning customers** uses the live [rebooking queue](rebooking-opportunities.md). It counts one last completed service price per eligible customer. Review the customer’s consent before outreach.
+- **Review pricing** compares active paid services in the same category with at least five completed visits each in the selected period. The benchmark divides the other qualifying services’ list value by their total service time at observed volumes, excluding cleanup. A service at least 10% below that hourly rate qualifies. The report shows the largest potential increase at unchanged volume, using current menu prices and durations.
+
+For example, a 30-minute cut priced at €18 earns €36 per service hour. If comparable services earn €40 per hour, a €20 price would match them. At 20 visits that represents €40 more in service value if demand holds. The estimate does not account for costs or customer reactions to a price change.
+
 ## Rebooking and retention
 
 Owners and managers can compare a day, week or month with the preceding calendar period. Each customer counts once per period. Multiple completed services on the same Lisbon date count as one visit day.

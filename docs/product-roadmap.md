@@ -140,6 +140,8 @@ Noma consistently recovers measurable revenue per shop per month, with attributi
 
 ## Phase 5 — Revenue Intelligence
 
+Revenue opportunity detection is available for open slots, rebooking and service pricing reviews. See [Revenue opportunities](revenue-intelligence.md#revenue-opportunities).
+
 ### Goal
 
 Find actionable revenue opportunities proactively once sufficient operational data exists.

@@ -33,6 +33,17 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
       await expect(
         retention.getByRole("link", { name: /At risk/ }),
       ).toHaveAttribute("href", /customers\?segment=at_risk$/);
+      const opportunities = page.getByRole("region", {
+        name: "Revenue opportunities",
+      });
+      await expect(
+        opportunities.getByRole("heading", { name: "Fill open slots" }),
+      ).toBeVisible();
+      await expect(opportunities.getByText("Data unavailable.")).toHaveCount(0);
+      await opportunities.getByText("How are opportunities detected?").click();
+      await expect(
+        opportunities.getByText(/Each service needs five/),
+      ).toBeVisible();
       const daily = page.getByRole("region", { name: "Daily capacity" });
       await expect(daily.locator("tbody tr")).toHaveCount(7);
       await report.getByLabel("Period").selectOption("month");
