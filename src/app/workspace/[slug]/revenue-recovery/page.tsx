@@ -29,6 +29,7 @@ export default async function RevenueRecovery({
   searchParams,
 }: {
   searchParams: Promise<{
+    matched?: string;
     month?: string | string[];
     day?: string | string[];
     service?: string | string[];
@@ -36,11 +37,18 @@ export default async function RevenueRecovery({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const result = await getRevenueRecovery(slug, await searchParams);
+  const paramsQuery = await searchParams;
+  const matched = paramsQuery.matched === "1";
+  const result = await getRevenueRecovery(slug, paramsQuery);
   const { today, lastDay, day, service, slots, released } = result.capacity;
   const locale = localeOrEnglish(result.tenant.workspace_locale);
   const t = translator(locale);
 
+  const pt = locale === "pt";
+  const showSlot = (slot: (typeof released)[number]) =>
+    !matched || slot.matches.length > 0;
+  const visibleReleased = released.filter(showSlot);
+  const visibleSlots = slots?.filter(showSlot);
   const emailEnabled = !!emailConfig(slug, result.tenant.is_demo);
   const statuses = {
     accepted: t("Accepted by provider"),
@@ -154,6 +162,18 @@ export default async function RevenueRecovery({
         </Modal>
       </div>
 
+      <nav className="jump-links">
+        <a className="button secondary" href="#openings">
+          {t("Empty slots")} · {slots?.length ?? "—"}
+        </a>
+        <a className="button secondary" href="#matches">
+          {t("Cancellation matches")} · {result.opportunities.length}
+        </a>
+        <a className="button secondary" href="#results">
+          {pt ? "Resultados" : "Results"} · {result.summary.bookings_attributed}
+        </a>
+      </nav>
+
       <RecoveryDashboard
         data={result.dashboard}
         locale={locale}
@@ -194,11 +214,51 @@ export default async function RevenueRecovery({
         )}
       </p>
 
-      <section className="panel empty-capacity" aria-label={t("Empty slots")}>
+      <section
+        id="openings"
+        className="panel empty-capacity"
+        aria-label={t("Empty slots")}
+      >
         <h2>{t("Empty slots")}</h2>
+        {service && (
+          <Link
+            className="button secondary"
+            href={
+              "?" +
+              new URLSearchParams({
+                service: service.id,
+                day,
+                ...(typeof paramsQuery.month === "string"
+                  ? { month: paramsQuery.month }
+                  : {}),
+                matched: matched ? "0" : "1",
+              }) +
+              "#openings"
+            }
+          >
+            {matched
+              ? pt
+                ? "Mostrar todas"
+                : "Show all slots"
+              : pt
+                ? "Apenas com sugestões"
+                : "Matches only"}
+          </Link>
+        )}
+        {matched &&
+          slots &&
+          !visibleSlots?.length &&
+          !visibleReleased.length && (
+            <p role="status">
+              {pt
+                ? "Sem sugestões para esta data."
+                : "No matching customers for this date."}
+            </p>
+          )}
         {service ? (
           <>
             <form method="get" key={day + service.id}>
+              {matched && <input type="hidden" name="matched" value="1" />}
               <input
                 type="hidden"
                 name="month"
@@ -253,11 +313,14 @@ export default async function RevenueRecovery({
                   {t("potential service value")}
                 </p>
                 {result.staff.map((member) => {
-                  const times = slots.filter(
+                  const times = (visibleSlots ?? []).filter(
                     (slot) => slot.staff_id === member.id,
                   );
                   return times.length ? (
-                    <details key={member.id} open>
+                    <details
+                      key={member.id}
+                      open={times.some((slot) => slot.matches.length > 0)}
+                    >
                       <summary>
                         {member.display_name} ({times.length})
                       </summary>
@@ -271,11 +334,11 @@ export default async function RevenueRecovery({
                 })}
               </>
             )}
-            {released.length > 0 && (
+            {visibleReleased.length > 0 && (
               <>
                 <h3>{t("Cancelled slots for this service and date")}</h3>
                 <ul>
-                  {released.map((slot) => (
+                  {visibleReleased.map((slot) => (
                     <li key={slot.staff_id + slot.starts_at}>
                       <strong>
                         {
@@ -331,7 +394,7 @@ export default async function RevenueRecovery({
       <div className="recovery-section-heading">
         <div>
           <span className="eyebrow">{t("ACTION QUEUE")}</span>
-          <h2>{t("Cancellation matches")}</h2>
+          <h2 id="matches">{t("Cancellation matches")}</h2>
         </div>
         <span>{result.opportunities.length}</span>
       </div>
@@ -348,6 +411,8 @@ export default async function RevenueRecovery({
             return (
               <article
                 className="panel recovery-opportunity"
+                tabIndex={-1}
+                id={`match-${opportunity.waitlist_entry_id}-${opportunity.source_appointment_id}`}
                 key={`${opportunity.waitlist_entry_id}:${opportunity.source_appointment_id}`}
               >
                 <div className="recovery-slot">

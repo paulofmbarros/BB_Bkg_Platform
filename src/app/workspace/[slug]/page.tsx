@@ -17,9 +17,10 @@ import {
   RefreshCcw,
 } from "lucide-react";
 import { getBusiness } from "@/modules/businesses/queries";
-import { getBusinessBrief } from "@/modules/businesses/brief";
+import { dailyActions } from "@/modules/businesses/daily-actions";
+import { getBusinessBrief, getDailySignals } from "@/modules/businesses/brief";
 import { getRebookingOpportunitySummary } from "@/modules/customers/opportunities";
-import { appointmentDate, slotLabel } from "@/modules/bookings/types";
+import { shopDate, appointmentDate, slotLabel } from "@/modules/bookings/types";
 import { weeklyHours, trimHours, weekdays } from "@/modules/scheduling/hours";
 import { money, initials } from "@/lib/format";
 import { localeOrEnglish, translator, weekdayNames } from "@/i18n/locales";
@@ -31,14 +32,17 @@ export default async function Overview({
 }) {
   const { slug } = await params;
   const b = await getBusiness(slug);
-  const [brief, rebooking] = await Promise.all([
-    getBusinessBrief(b),
+  const now = new Date();
+  const [brief, rebooking, signals] = await Promise.all([
+    getBusinessBrief(b, now),
     getRebookingOpportunitySummary(b),
+    getDailySignals(b, now),
   ]);
   const locale = b.supportMode
     ? "en"
     : localeOrEnglish(b.tenant.workspace_locale);
   const t = translator(locale);
+  const actions = signals ? dailyActions(signals, rebooking, locale) : [];
   const activeServices = b.services.filter((s) => s.active);
   const activeStaff = b.staff.filter((s) => s.active);
   const hours = weeklyHours(b.hours);
@@ -137,9 +141,11 @@ export default async function Overview({
             <span className="accent-period">.</span>
           </h1>
           <p>
-            {locale === "pt"
-              ? `Vamos preparar ${b.tenant.name} para o próximo capítulo.`
-              : `Let’s get ${b.tenant.name} ready for its next chapter.`}
+            {b.role === "staff"
+              ? t("A live snapshot of your own schedule.")
+              : locale === "pt"
+                ? `Vamos preparar ${b.tenant.name} para o próximo capítulo.`
+                : `Let’s get ${b.tenant.name} ready for its next chapter.`}
           </p>
         </div>
         <Link
@@ -202,7 +208,11 @@ export default async function Overview({
         </section>
       )}
       <section
-        className="panel daily-brief"
+        className={
+          b.role === "staff"
+            ? "panel daily-brief staff-brief"
+            : "panel daily-brief"
+        }
         aria-labelledby="daily-brief-title"
       >
         <div className="panel-heading">
@@ -221,6 +231,61 @@ export default async function Overview({
             {t("Open calendar")} <ArrowRight size={15} />
           </Link>
         </div>
+        {signals && (
+          <section
+            className="daily-actions"
+            aria-labelledby="daily-actions-title"
+          >
+            <h3 id="daily-actions-title">
+              {locale === "pt" ? "Prioridades de hoje" : "Today’s priorities"}
+            </h3>
+            <p>
+              {locale === "pt"
+                ? "Próximas 24 horas e tarefas pendentes. Uma sugestão por categoria."
+                : "Next 24 hours and outstanding work. One suggestion per category."}
+            </p>
+            {signals.incomplete && (
+              <p role="status">
+                {locale === "pt"
+                  ? "Algumas prioridades estão indisponíveis."
+                  : "Some priorities could not be loaded."}
+              </p>
+            )}
+            {actions.length ? (
+              <ol>
+                {actions.map((action) => (
+                  <li key={action.path}>
+                    <Link href={`/workspace/${slug}${action.path}`}>
+                      <span>
+                        <strong>
+                          {action.path.startsWith("/calendar?") &&
+                          signals.outcome &&
+                          shopDate(new Date(signals.outcome.starts_at)) <
+                            brief.day
+                            ? locale === "pt"
+                              ? "Em atraso · "
+                              : "Backlog · "
+                            : null}
+                          {action.label}
+                        </strong>
+                        <small>{action.detail}</small>
+                      </span>
+                      <ArrowUpRight size={17} aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              !signals.incomplete && (
+                <p>
+                  {locale === "pt"
+                    ? "Sem ações pendentes."
+                    : "No actions pending."}
+                </p>
+              )
+            )}
+          </section>
+        )}
         <div className="brief-metrics">
           <div>
             <CalendarDays size={19} />
@@ -232,7 +297,10 @@ export default async function Overview({
             <ClipboardCheck size={19} />
             <span>{t("Needs an outcome")}</span>
             <strong>{brief.outstandingOutcomes}</strong>
-            <small>{t("past or ongoing confirmed visits")}</small>
+            <small>
+              {locale === "pt" ? "Visitas terminadas" : "Ended visits"} ·{" "}
+              {brief.ongoing} {locale === "pt" ? "em curso" : "in progress"}
+            </small>
           </div>
           <div>
             <BadgeEuro size={19} />
@@ -266,7 +334,7 @@ export default async function Overview({
           {brief.upcoming.length ? (
             brief.upcoming.slice(0, 4).map((appointment) => (
               <Link
-                href={`/workspace/${slug}/calendar?day=${brief.day}`}
+                href={`/workspace/${slug}/calendar?day=${brief.day}#visit-${appointment.id}`}
                 className="brief-appointment"
                 key={appointment.id}
               >

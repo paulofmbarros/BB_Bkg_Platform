@@ -20,6 +20,19 @@ export default async function Rebook({
   const outreach = outreachId
     ? await getBookingOutreach(slug, id, outreachId)
     : null;
+  if (outreach?.attributed_appointment_id)
+    return (
+      <section className="panel">
+        <h1>Next visit booked.</h1>
+        <p>The recorded outreach is attributed to this appointment.</p>
+        <Link
+          className="button secondary"
+          href={`/workspace/${slug}/customers/${id}#history`}
+        >
+          View visit history
+        </Link>
+      </section>
+    );
   const b = await getBusiness(slug);
   const { data: previous, error } = await b.db
     .from("appointments")

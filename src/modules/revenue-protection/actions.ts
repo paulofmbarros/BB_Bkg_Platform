@@ -22,6 +22,7 @@ function result(
 
 function refresh(slug: string) {
   revalidatePath(`/workspace/${slug}/revenue-protection`);
+  revalidatePath(`/workspace/${slug}`);
   revalidatePath(`/workspace/${slug}/calendar`);
 }
 

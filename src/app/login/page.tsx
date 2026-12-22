@@ -18,10 +18,8 @@ export default async function Login({
         <div className="login-statement">
           <Scissors size={36} strokeWidth={1} />
           <h1>
-            Great shops are
-            <br />
-            built on good
-            <br />
+            Great shops are <br />
+            built on good <br />
             <em>relationships.</em>
           </h1>
           <p>

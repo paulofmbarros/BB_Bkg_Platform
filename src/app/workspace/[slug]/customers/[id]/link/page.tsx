@@ -101,6 +101,11 @@ export default async function LinkCustomer({
                   placeholder="Search name or email"
                 />
                 <button className="button primary">Search</button>
+                {candidates?.q && (
+                  <Link className="text-link" href={path + "?q="}>
+                    Clear search
+                  </Link>
+                )}
               </div>
             </form>
             <p className="field-help">
