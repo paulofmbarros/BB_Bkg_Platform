@@ -33,6 +33,17 @@ For example, if beard trims account for 10 of 40 completed visits and €150 of 
 - **Value per service hour** uses the recorded duration of completed services, excluding cleanup. Revenue per available hour uses all available staff hours.
 - **Attendance** divides completed visits by completed visits plus no-shows. Confirmed and cancelled appointments appear separately and do not enter this calculation. Check the visit counts before comparing staff, especially over short periods.
 
+## Rebooking and retention
+
+Owners and managers can compare a day, week or month with the preceding calendar period. Each customer counts once per period. Multiple completed services on the same Lisbon date count as one visit day.
+
+- **Retention rate** measures how many customers from the preceding period visited again. If 30 of January’s 50 customers visited in February, February retention is 60%. The previous rate compares January with December. A short reporting period can understate loyalty when visits are typically weeks apart.
+- **60-day rebooking** measures the share of customers with a completed or upcoming confirmed visit 1–60 calendar days after their last completed visit in the selected period. It uses appointment dates, regardless of when the booking was made or which channel it came from. Cancellations, no-shows and unresolved past bookings do not qualify. Recent periods have less follow-up time and results can change.
+- **Average days between visits** averages all gaps between consecutive completed visit days ending in the period. The earlier visit can predate the period. A dash indicates no eligible gaps or no denominator for a rate.
+- **New customers** had their first completed visit in the period. **Returning customers** had earlier completed visits, even if they skipped the preceding period.
+
+The customer links always show today’s directory segments. At-risk customers last visited 60–119 days ago and inactive customers last visited at least 120 days ago. Both exclude upcoming bookings and profiles needing review. These are follow-up lists, not confirmed churn.
+
 ## Historical limits
 
 Noma uses the current roster, weekly hours and dated exceptions. It has no historical shift snapshots. A change to a weekly schedule or a staff deactivation can change a past period’s denominator. Completed visits outside the current schedule still count toward service value. The report flags booked time outside the schedule and excludes those hours from utilization. Compare periods with similar schedules and check pending outcomes before drawing conclusions.
