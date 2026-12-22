@@ -347,6 +347,7 @@ export default async function RevenueRecovery({
             return (
               <article
                 className="panel recovery-opportunity"
+                id={`match-${opportunity.waitlist_entry_id}-${opportunity.source_appointment_id}`}
                 key={`${opportunity.waitlist_entry_id}:${opportunity.source_appointment_id}`}
               >
                 <div className="recovery-slot">

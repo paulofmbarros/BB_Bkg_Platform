@@ -4881,3 +4881,51 @@ textarea {
 .mix-bars > div:last-child .capacity-track span {
   background: #49688a;
 }
+
+.daily-actions {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.daily-actions h3 {
+  font-size: 17px;
+}
+.daily-actions p,
+.daily-actions small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 4px 0;
+}
+.daily-actions ol {
+  margin: 14px 0 0;
+  padding-left: 22px;
+}
+.daily-actions li::marker {
+  font-weight: 700;
+  color: var(--green);
+}
+.daily-actions a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.daily-actions a:hover strong {
+  text-decoration: underline;
+}
+.daily-actions svg {
+  flex: none;
+}
+:is(.appointment-card, .protection-card, .recovery-opportunity):target {
+  scroll-margin-top: 100px;
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}

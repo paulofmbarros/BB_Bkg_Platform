@@ -17,7 +17,8 @@ import {
   RefreshCcw,
 } from "lucide-react";
 import { getBusiness } from "@/modules/businesses/queries";
-import { getBusinessBrief } from "@/modules/businesses/brief";
+import { dailyActions } from "@/modules/businesses/daily-actions";
+import { getBusinessBrief, getDailySignals } from "@/modules/businesses/brief";
 import { getRebookingOpportunitySummary } from "@/modules/customers/opportunities";
 import { appointmentDate, slotLabel } from "@/modules/bookings/types";
 import { weeklyHours, trimHours, weekdays } from "@/modules/scheduling/hours";
@@ -31,14 +32,17 @@ export default async function Overview({
 }) {
   const { slug } = await params;
   const b = await getBusiness(slug);
-  const [brief, rebooking] = await Promise.all([
-    getBusinessBrief(b),
+  const now = new Date();
+  const [brief, rebooking, signals] = await Promise.all([
+    getBusinessBrief(b, now),
     getRebookingOpportunitySummary(b),
+    getDailySignals(b, now),
   ]);
   const locale = b.supportMode
     ? "en"
     : localeOrEnglish(b.tenant.workspace_locale);
   const t = translator(locale);
+  const actions = signals ? dailyActions(signals, rebooking, locale) : [];
   const activeServices = b.services.filter((s) => s.active);
   const activeStaff = b.staff.filter((s) => s.active);
   const hours = weeklyHours(b.hours);
@@ -258,6 +262,51 @@ export default async function Overview({
             </Link>
           )}
         </div>
+        {signals && (
+          <section
+            className="daily-actions"
+            aria-labelledby="daily-actions-title"
+          >
+            <h3 id="daily-actions-title">
+              {locale === "pt" ? "Prioridades de hoje" : "Today’s priorities"}
+            </h3>
+            <p>
+              {locale === "pt"
+                ? "Próximas 24 horas e tarefas pendentes. Uma sugestão por categoria."
+                : "Next 24 hours and outstanding work. One suggestion per category."}
+            </p>
+            {signals.incomplete && (
+              <p role="status">
+                {locale === "pt"
+                  ? "Algumas prioridades estão indisponíveis."
+                  : "Some priorities could not be loaded."}
+              </p>
+            )}
+            {actions.length ? (
+              <ol>
+                {actions.map((action) => (
+                  <li key={action.path}>
+                    <Link href={`/workspace/${slug}${action.path}`}>
+                      <span>
+                        <strong>{action.label}</strong>
+                        <small>{action.detail}</small>
+                      </span>
+                      <ArrowUpRight size={17} aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              !signals.incomplete && (
+                <p>
+                  {locale === "pt"
+                    ? "Sem ações pendentes."
+                    : "No actions pending."}
+                </p>
+              )
+            )}
+          </section>
+        )}
         <div className="brief-agenda">
           <div className="brief-agenda-heading">
             <strong>{t("Coming up")}</strong>

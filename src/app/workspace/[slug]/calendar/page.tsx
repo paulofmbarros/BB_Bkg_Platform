@@ -157,6 +157,7 @@ export default async function Calendar({
           appointments.map((a) => (
             <article
               className={`panel appointment-card appointment-${a.status}`}
+              id={`visit-${a.id}`}
               key={a.id}
             >
               <div className="appointment-time">

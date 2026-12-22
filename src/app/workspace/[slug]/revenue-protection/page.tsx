@@ -114,6 +114,7 @@ export default async function RevenueProtection({
             actionable.map((appointment) => (
               <article
                 className="panel protection-card"
+                id={`visit-${appointment.appointment_id}`}
                 key={appointment.appointment_id}
               >
                 <div className="protection-card-main">
