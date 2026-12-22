@@ -4941,3 +4941,30 @@ body:has(.workspace-drawer[open]) {
 .platform-filters {
   flex-wrap: wrap;
 }
+
+.mfa-setup {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mfa-setup img {
+  width: min(100%, 256px);
+  height: auto;
+  padding: 12px;
+  background: white;
+  justify-self: center;
+}
+.mfa-setup summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.mfa-setup code {
+  display: block;
+  margin-top: var(--space-3);
+  user-select: all;
+}
+.mfa-page {
+  padding-inline: clamp(16px, 5vw, 35px);
+  overflow-wrap: anywhere;
+}

@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { createSessionClient } from "@/lib/supabase/server";
 
-type State = { id?: string; secret?: string; error?: string };
+type State = { id?: string; secret?: string; qrCode?: string; error?: string };
 export async function verifyFactor(
   previous: State,
   form: FormData,
@@ -20,7 +20,19 @@ export async function verifyFactor(
     });
     if (enrollment.error)
       return { error: "Cannot set up your authenticator. Contact support." };
-    return { id: enrollment.data.id, secret: enrollment.data.totp.secret };
+    const { id, totp } = enrollment.data;
+    // The SDK returns raw SVG in a data URI. Encode it so SVG colors and
+    // other reserved characters survive the browser's URL parser.
+    const svg = totp.qr_code?.startsWith("data:image/svg+xml;utf-8,")
+      ? totp.qr_code.slice(totp.qr_code.indexOf(",") + 1)
+      : undefined;
+    return {
+      id,
+      secret: totp.secret,
+      qrCode: svg
+        ? "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64")
+        : undefined,
+    };
   }
   const factorId =
     verified?.id ??

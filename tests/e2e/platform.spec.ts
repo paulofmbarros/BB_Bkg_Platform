@@ -31,7 +31,7 @@ async function login(page: Page, platform = true) {
     await page.getByRole("button", { name: "Set up authenticator" }).click();
     const setup = page.locator("code[data-factor]");
     const factorId = (await setup.getAttribute("data-factor"))!;
-    const secret = await setup.innerText();
+    const secret = (await setup.textContent())!;
     cleanFactor = async () => {
       const db = createClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -48,6 +48,14 @@ async function login(page: Page, platform = true) {
       });
       if (error) throw error;
     };
+    const qr = page.getByRole("img", {
+      name: "Authenticator setup QR code for Barbershop OS",
+    });
+    await expect(qr).toBeVisible();
+    await qr.evaluate((img: HTMLImageElement) => img.decode());
+    await expect(setup).toBeHidden();
+    await page.getByText("Can’t scan? Enter a setup key").click();
+    await expect(setup).toBeVisible();
     await page
       .getByLabel("Authenticator code")
       .fill(new TOTP({ secret }).generate());
