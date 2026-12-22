@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(29);
 select ok(not has_function_privilege('anon','public.capacity_report(uuid,date,text)','EXECUTE'),'Anonymous visitors cannot inspect staffing');
 select set_config('request.jwt.claim.sub',user_id::text,true) from public.tenant_memberships
  where tenant_id='11111111-1111-4111-8111-111111111111' and role='owner' and active limit 1;
@@ -49,8 +49,20 @@ select is((pg_temp.hourly('2032-01-05','month',1,11)->>'open_days')::int,3,'Leav
 select is((pg_temp.metric('2032-01-05')->>'available')::numeric::int,0,'Leave removes availability');
 select is(public.capacity_report(tid,'2032-01-07','week')->>'start','2032-01-05','Week starts Monday') from fixture;
 select is(public.capacity_report(tid,'2032-03-31','month')->>'previous','2032-02-01','Compare complete months') from fixture;
+insert into public.appointments(tenant_id,location_id,customer_id,service_id,staff_id,service_name,price_minor,starts_at,ends_at,blocked_until,status)
+ select tid,l.id,cid,'10000000-0000-4000-8000-000000000002',staff,'Older label',4500,t,t+interval '30 minutes',t+interval '40 minutes','completed'
+ from fixture join public.locations l on l.tenant_id=tid cross join (values
+ ('2032-01-04 23:00Z'::timestamptz),('2032-01-06 00:00Z')) v(t);
+create temp table mix as select r from fixture cross join lateral jsonb_array_elements(public.performance_report(tid,'2032-01-05','day')->'mix') r;
+select is((select count(*)::int from mix),2,'Separate staff and service totals with exclusive end date');
+select ok((select r @> '{"completed":1,"confirmed":1,"cancelled":1,"missed":1}' from mix where r->>'prior'='false'),'Each outcome counted once');
+select ok((select r @> '{"value":3000,"seconds":2700}' from mix where r->>'prior'='false'),'Appointment prices and completed durations exclude buffers and missed visits');
+select ok((select r @> '{"value":4500,"seconds":1800,"service_id":"10000000-0000-4000-8000-000000000002"}' from mix where r->>'prior'='true'),'Previous day has separate service totals');
+select ok(not has_function_privilege('anon','public.performance_report(uuid,date,text)','EXECUTE'),'Anonymous visitors cannot inspect service mix');
+select throws_ok($$select public.performance_report('22222222-2222-4222-8222-222222222222','2032-01-05','day')$$,'42501','Not authorized','Performance report tenant isolation');
 select set_config('request.jwt.claim.sub',user_id::text,true) from public.tenant_memberships
  where tenant_id='11111111-1111-4111-8111-111111111111' and role='staff' and active limit 1;
 select throws_ok($$select public.capacity_report('11111111-1111-4111-8111-111111111111','2032-01-05','day')$$,'42501','Not authorized','Staff cannot see revenue');
+select throws_ok($$select public.performance_report('11111111-1111-4111-8111-111111111111','2032-01-05','day')$$,'42501','Not authorized','Staff cannot inspect team performance');
 select * from finish();
 rollback;

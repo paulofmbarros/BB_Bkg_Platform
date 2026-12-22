@@ -23,6 +23,16 @@ Choose a day, week or month and select **View report**. The heatmap groups the s
 
 Cancelled and missed visits are excluded. Starts outside the current schedule remain visible in the starts view. Both occurrences of the repeated autumn hour contribute to the same cell and count as one open date.
 
+## Service mix and staff performance
+
+Select a team member in **Service mix** to recalculate both shares for that person. The staff comparison stays team-wide. Services with visits only in the previous period remain visible for comparison. Names reflect the current service catalogue and roster.
+
+For example, if beard trims account for 10 of 40 completed visits and €150 of €1,000 in completed service value, they represent 25% of visits and 15% of value. The average ticket for a trim is €15. If each trim takes 20 minutes, that works out to €45 per service hour.
+
+- **Average ticket** divides recorded service value by completed visits, including free visits. Service value uses the price saved on each appointment and does not track payments.
+- **Value per service hour** uses the recorded duration of completed services, excluding cleanup. Revenue per available hour uses all available staff hours.
+- **Attendance** divides completed visits by completed visits plus no-shows. Confirmed and cancelled appointments appear separately and do not enter this calculation. Check the visit counts before comparing staff, especially over short periods.
+
 ## Historical limits
 
 Noma uses the current roster, weekly hours and dated exceptions. It has no historical shift snapshots. A change to a weekly schedule or a staff deactivation can change a past period’s denominator. Completed visits outside the current schedule still count toward service value. The report flags booked time outside the schedule and excludes those hours from utilization. Compare periods with similar schedules and check pending outcomes before drawing conclusions.

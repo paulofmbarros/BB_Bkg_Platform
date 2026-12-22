@@ -30,6 +30,18 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
       await report.getByLabel("Date", { exact: true }).fill("2028-02-14");
       await report.getByRole("button", { name: "View report" }).click();
       await expect(daily.locator("tbody tr")).toHaveCount(29);
+      const mix = page.getByRole("region", { name: "Service mix" });
+      const staffFilter = mix.getByRole("combobox", {
+        name: "Filter services by team member",
+      });
+      await staffFilter.selectOption({ index: 1 });
+      await expect(staffFilter).not.toHaveValue("");
+      await expect(
+        page
+          .getByRole("region", { name: "Staff performance" })
+          .getByText("Attendance", { exact: true })
+          .first(),
+      ).toBeVisible();
       const demand = page.getByRole("region", {
         name: "Demand by weekday and hour",
       });
@@ -56,6 +68,7 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
       await report.getByLabel("Period").selectOption("day");
       await report.getByRole("button", { name: "View report" }).click();
       await expect(daily.locator("tbody tr")).toHaveCount(1);
+      await expect(staffFilter).toHaveValue("");
       await page.setViewportSize({ width: 1440, height: 1000 });
     }
     if (path.endsWith("/revenue-recovery")) {

@@ -1,3 +1,4 @@
+import { outcomes, performanceSchema } from "./performance";
 import { z } from "zod";
 import { addDays } from "../bookings/types";
 
@@ -60,12 +61,17 @@ export function totals(rows: Row[]) {
 
 export function capacityReport(value: unknown) {
   const { start, end, previous, rows, demand } = capacitySchema.parse(value);
+  const { mix } = performanceSchema.parse(value);
   const selected = rows.filter((r) => r.d >= start);
   const names = new Map(selected.map((r) => [r.id, r.display_name]));
+  for (const item of mix) names.set(item.staff_id, item.staff);
   const team = Array.from(names, ([id, name]) => ({
     id,
     name,
     ...totals(selected.filter((r) => r.id === id)),
+    performance: outcomes(mix.filter((r) => r.staff_id === id && !r.prior)),
+    previous: outcomes(mix.filter((r) => r.staff_id === id && r.prior)),
+    previousCapacity: totals(rows.filter((r) => r.id === id && r.d < start)),
   })).sort((a, b) => a.name.localeCompare(b.name));
   const days = [];
   for (let day = start; day <= end; day = addDays(day, 1)) {
@@ -76,6 +82,7 @@ export function capacityReport(value: unknown) {
     end,
     previous,
     team,
+    mix,
     days,
     demand,
     current: totals(selected),

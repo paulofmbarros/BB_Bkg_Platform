@@ -1654,6 +1654,10 @@ export type Database = {
       }
     }
     Functions: {
+      performance_report: {
+        Args: { p_date: string; p_period: string; p_tenant: string }
+        Returns: Json
+      }
       capacity_report: {
         Args: { p_date: string; p_period: string; p_tenant: string }
         Returns: Json

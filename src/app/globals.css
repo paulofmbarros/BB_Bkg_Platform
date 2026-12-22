@@ -4831,3 +4831,53 @@ textarea {
   outline: 3px solid #914411;
   outline-offset: 1px;
 }
+
+.service-mix header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.service-mix header p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.service-mix .field {
+  min-width: 0;
+  max-width: 100%;
+}
+.service-mix select {
+  width: 100%;
+}
+.service-mix > dl {
+  background: var(--paper);
+  padding: 16px;
+  border-radius: 12px;
+  margin: 18px 0;
+}
+.capacity-team .field-help {
+  margin-top: 14px;
+  line-height: 1.6;
+}
+.mix-bars {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+.mix-bars > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 85px 1fr 64px;
+  gap: 10px;
+  font-size: 13px;
+}
+.mix-bars b {
+  text-align: right;
+}
+.mix-bars .capacity-track {
+  margin: 0;
+}
+.mix-bars > div:last-child .capacity-track span {
+  background: #49688a;
+}
