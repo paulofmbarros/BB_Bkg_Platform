@@ -4,7 +4,7 @@ import { demoSignIn } from "@/modules/identity/actions";
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ reset?: string; demo?: string }>;
+  searchParams: Promise<{ reset?: string; demo?: string; updated?: string }>;
 }) {
   const params = await searchParams;
   const demo =
@@ -36,6 +36,11 @@ export default async function Login({
           <span className="eyebrow">BACK TO YOUR BUSINESS</span>
           <h2>Welcome back.</h2>
           <p>Make yourself at home.</p>
+          {params.updated === "1" && (
+            <p role="status" className="notice">
+              The app was updated. Please sign in again.
+            </p>
+          )}
           {params.reset === "success" && (
             <p role="status" className="notice success">
               Password updated. Sign in with your new password.
