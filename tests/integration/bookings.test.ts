@@ -46,7 +46,7 @@ async function book(
     p_email: emailAddress,
     p_token: cap,
   };
-  const result = await anon.rpc("create_booking", args);
+  const result = await admin.rpc("create_booking", args);
   if (result.data) created.push(result.data);
   return { ...result, cap, args };
 }
@@ -138,10 +138,15 @@ describe("Booking integrity", () => {
   it("retries idempotently but rejects changed content under the same key", async () => {
     const result = await book((await slots())[0].starts_at);
     expect(result.error).toBeNull();
-    const repeated = await anon.rpc("create_booking", result.args);
+    for (const direct of [anon, owner]) {
+      expect(
+        (await direct.rpc("create_booking", result.args)).error?.code,
+      ).toBe("42501");
+    }
+    const repeated = await admin.rpc("create_booking", result.args);
     expect(repeated.data).toBe(result.data);
     expect(repeated.error).toBeNull();
-    const altered = await anon.rpc("create_booking", {
+    const altered = await admin.rpc("create_booking", {
       ...result.args,
       p_name: "Different name",
     });
@@ -303,7 +308,7 @@ describe("Booking integrity", () => {
   });
   it("rejects a stale displayed quote without creating a customer or appointment", async () => {
     const start = (await slots())[0].starts_at;
-    const result = await anon.rpc("create_booking", {
+    const result = await admin.rpc("create_booking", {
       p_host: host,
       p_service: service,
       p_staff: barber,

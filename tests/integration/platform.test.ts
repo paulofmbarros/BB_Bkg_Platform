@@ -1,3 +1,5 @@
+import { enrollTestFactor } from "../local-mfa";
+let cleanup: (() => Promise<void>) | undefined;
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
@@ -57,8 +59,15 @@ beforeAll(async () => {
   for (const result of [a, o, b]) expect(result.error).toBeNull();
   ownerId = o.data.user!.id;
   adminId = a.data.user!.id;
+  expect((await admin.rpc("platform_mfa_required")).data).toBe(true);
+  expect((await admin.rpc("is_platform_admin")).data).toBe(false);
+  expect((await admin.rpc("platform_clients")).error?.code).toBe("42501");
+  cleanup = await enrollTestFactor(admin);
+  expect((await admin.rpc("is_platform_admin")).data).toBe(true);
+  expect((await admin.rpc("platform_mfa_required")).data).toBe(false);
 });
-afterAll(() => {
+afterAll(async () => {
+  await cleanup?.();
   if (!id) return;
   sql(`begin;
     delete from public.platform_invitations where tenant_id='${id}';

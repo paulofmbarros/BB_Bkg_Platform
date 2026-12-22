@@ -1,5 +1,7 @@
 # Private staging deployment
 
+Follow the [security checklist](p0-security.md) for administrator MFA, booking protection and recovery verification before rollout.
+
 Status: private staging deployed and verified on 12 September 2026. The local Docker database remains separate and unchanged.
 
 ## Target

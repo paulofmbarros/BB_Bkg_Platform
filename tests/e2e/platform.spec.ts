@@ -1,3 +1,5 @@
+import { TOTP } from "otpauth";
+import { enrollTestFactor } from "../local-mfa";
 import { test, expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
@@ -5,6 +7,12 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 const ids: string[] = [];
+let cleanFactor: (() => Promise<void>) | undefined;
+test.afterEach(async () => {
+  const cleanup = cleanFactor;
+  cleanFactor = undefined;
+  await cleanup?.();
+});
 async function login(page: Page, platform = true) {
   await page.goto("/login");
   await page
@@ -18,6 +26,33 @@ async function login(page: Page, platform = true) {
     .getByLabel("Password", { exact: true })
     .fill(platform ? "PlatformDemo!2026" : "PortoDemo!2026");
   await page.getByRole("button", { name: "Sign in to your workspace" }).click();
+  if (platform) {
+    await expect(page).toHaveURL("/mfa");
+    await page.getByRole("button", { name: "Set up authenticator" }).click();
+    const setup = page.locator("code[data-factor]");
+    const factorId = (await setup.getAttribute("data-factor"))!;
+    const secret = await setup.innerText();
+    cleanFactor = async () => {
+      const db = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!,
+        { auth: { persistSession: false } },
+      );
+      const { data } = await db.auth.admin.listUsers();
+      const user = data.users.find(
+        (u) => u.email === "platform@barbershop-os.example",
+      )!;
+      const { error } = await db.auth.admin.mfa.deleteFactor({
+        userId: user.id,
+        id: factorId,
+      });
+      if (error) throw error;
+    };
+    await page
+      .getByLabel("Authenticator code")
+      .fill(new TOTP({ secret }).generate());
+    await page.getByRole("button", { name: "Verify code" }).click();
+  }
   await expect(page).toHaveURL(
     platform ? "/admin" : "/workspace/porto-gentlemen",
   );
@@ -302,6 +337,7 @@ for (const existingAccount of [false, true]) {
       email: "platform@barbershop-os.example",
       password: "PlatformDemo!2026",
     });
+    cleanFactor = await enrollTestFactor(operator);
     const suffix = Date.now();
     const email = `invited-${suffix}@example.com`;
     const slug = `invited-shop-${suffix}`;
