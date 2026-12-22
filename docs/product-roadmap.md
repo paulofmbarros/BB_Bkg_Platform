@@ -156,6 +156,10 @@ Find actionable revenue opportunities proactively once sufficient operational da
 
 Owners regularly act on recommendations and those actions have measurable outcomes.
 
+## Phase 5.5 — Product experience and design system
+
+Booking and rescheduling corrections are implemented. Guests and owners can review full appointment details before booking. Rescheduling starts on the reserved Lisbon date and flags date changes. When a date has no openings, the picker checks the next seven days within the booking window. New bookings can also suggest another eligible barber on the same day. Suggestions require an explicit time selection.
+
 ## Phase 6 — Noma Copilot
 
 ### Goal
