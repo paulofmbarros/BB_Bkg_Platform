@@ -225,6 +225,10 @@ Supporting measures include:
 
 ## Delivery evidence
 
+**Phase 5.5 · Mobile navigation and accessibility**
+
+Mobile workspace navigation now uses a modal drawer with a single close button, Escape dismissal, background scroll locking and focus return. Keyboard users can skip to the main content. Navigation labels follow the workspace language and mobile controls have a minimum height of 44 pixels.
+
 This roadmap is the product and validation source of truth. Detailed implementation boundaries and verification remain in the technical handoffs:
 
 - [Architecture decisions](architecture.md)
