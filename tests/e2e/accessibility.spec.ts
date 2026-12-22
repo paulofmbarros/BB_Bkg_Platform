@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { addDays } from "../../src/modules/bookings/types";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -39,6 +41,33 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
       await report.getByLabel("Date", { exact: true }).fill("2028-02-14");
       await report.getByRole("button", { name: "View report" }).click();
       await expect(daily.locator("tbody tr")).toHaveCount(29);
+      const costs = page.getByRole("region", { name: "Monthly break-even" });
+      const project = readFileSync("supabase/config.toml", "utf8").match(
+        /^project_id = "([a-zA-Z0-9_-]+)"/m,
+      )?.[1];
+      if (!project) throw new Error("Local test project required");
+      await expect(costs.getByLabel("Fixed costs (€)")).toHaveValue("");
+      try {
+        await costs.getByLabel("Fixed costs (€)").fill("2400,00");
+        await costs.getByLabel("Variable costs (%)").fill("20");
+        await costs.getByRole("button", { name: "Save costs" }).click();
+        await expect(costs.getByText("Costs saved.")).toBeVisible();
+        await expect(costs.getByRole("article").first()).toContainText(
+          "€3,000",
+        );
+        await page.reload();
+        await expect(costs.getByLabel("Fixed costs (€)")).toHaveValue("2400");
+      } finally {
+        execFileSync("docker", [
+          "exec",
+          `supabase_db_${project}`,
+          "psql",
+          "-U",
+          "postgres",
+          "-c",
+          "delete from public.monthly_costs where tenant_id='11111111-1111-4111-8111-111111111111' and month_start='2028-02-01' and fixed_minor=240000 and variable_bps=2000",
+        ]);
+      }
       const mix = page.getByRole("region", { name: "Service mix" });
       const staffFilter = mix.getByRole("combobox", {
         name: "Filter services by team member",

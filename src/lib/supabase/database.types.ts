@@ -34,6 +34,18 @@ export type Database = {
   }
   public: {
     Tables: {
+      monthly_costs: {
+        Row: { tenant_id: string; month_start: string; fixed_minor: number; variable_bps: number }
+        Insert: { tenant_id: string; month_start: string; fixed_minor: number; variable_bps: number }
+        Update: { tenant_id?: string; month_start?: string; fixed_minor?: number; variable_bps?: number }
+        Relationships: [{
+          foreignKeyName: "monthly_costs_tenant_id_fkey"
+          columns: ["tenant_id"]
+          isOneToOne: false
+          referencedRelation: "tenants"
+          referencedColumns: ["id"]
+        }]
+      }
       appointment_deposit_payments: {
         Row: {
           amount_minor: number
