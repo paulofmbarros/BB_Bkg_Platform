@@ -26,7 +26,12 @@ export async function getRebookingOpportunitySummary(business: Business) {
 
 export async function getRebookingOpportunities(slug: string) {
   const context = await requireTenant(slug);
-  if (context.supportMode || context.role === "staff") notFound();
+  if (
+    !context.access.includes("retention") ||
+    context.supportMode ||
+    context.role === "staff"
+  )
+    notFound();
   const [result, summary, outreachSummary] = await Promise.all([
     context.db
       .from("customer_rebooking_opportunities")

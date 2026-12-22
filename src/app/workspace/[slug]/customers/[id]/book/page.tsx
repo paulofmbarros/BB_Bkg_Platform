@@ -16,7 +16,7 @@ export default async function Rebook({
     c = await getCustomer(slug, id, {}),
     outreachValue = (await searchParams).outreach,
     outreachId = typeof outreachValue === "string" ? outreachValue : undefined;
-  if (c.role === "staff") notFound();
+  if (!c.access.includes("retention") || c.role === "staff") notFound();
   const outreach = outreachId
     ? await getBookingOutreach(slug, id, outreachId)
     : null;

@@ -26,12 +26,14 @@ export function Navigation({
   name,
   role,
   email,
+  access,
   supportMode = false,
 }: {
   slug: string;
   name: string;
   role: string;
   email: string;
+  access: string[];
   supportMode?: boolean;
 }) {
   const t = useTranslations();
@@ -76,7 +78,12 @@ export function Navigation({
     { path: "/team", label: t("Team"), icon: UsersRound },
     { path: "/hours", label: t("Opening hours"), icon: Clock3 },
     { path: "/settings", label: t("Brand & business"), icon: Palette },
-  ].filter(({ path }) => !supportMode || path !== "/customers");
+  ]
+    .filter(
+      ({ path }) =>
+        !path.startsWith("/revenue-") || access.includes(path.slice(9)),
+    )
+    .filter(({ path }) => !supportMode || path !== "/customers");
   const drawer = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeMenu = () => drawer.current?.close();

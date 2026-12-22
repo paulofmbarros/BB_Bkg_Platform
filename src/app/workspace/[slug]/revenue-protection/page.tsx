@@ -29,14 +29,16 @@ export default async function RevenueProtection({
   const locale = localeOrEnglish(result.tenant.workspace_locale);
   const t = translator(locale);
   const now = new Date(result.now).getTime();
+  const enabled = result.access.includes("protection");
   const actionable = result.appointments.filter(
     (appointment) =>
       appointment.deposit_state === "refund_due" ||
       (appointment.appointment_status === "confirmed" &&
         new Date(appointment.starts_at).getTime() > now &&
         (appointment.deposit_state === "pending" ||
-          appointment.reminder_state === "due" ||
-          appointment.risk_level !== "standard")),
+          (enabled &&
+            (appointment.reminder_state === "due" ||
+              appointment.risk_level !== "standard")))),
   );
   const protectedAppointments = result.appointments.filter(
     (appointment) => appointment.protected_value_minor > 0,
@@ -55,75 +57,82 @@ export default async function RevenueProtection({
           </p>
         </div>
       </div>
-
-      <nav className="jump-links">
-        <a className="button primary" href="#attention">
-          {t("Visits needing attention")} · {actionable.length}
-        </a>
-        <a className="button secondary" href="#policy">
-          {t("Set transparent rules")}
-        </a>
-      </nav>
-      <section className="protection-summary" aria-label={t("Summary")}>
-        <article className="panel">
-          <TriangleAlert size={20} />
-          <span>{t("At-risk upcoming visits")}</span>
-          <strong>{result.summary.at_risk_upcoming}</strong>
-        </article>
-        <article className="panel">
-          <CreditCard size={20} />
-          <span>{t("Deposits secured")}</span>
-          <strong>{money(result.summary.deposit_secured_minor, locale)}</strong>
-        </article>
-        <article className="panel">
-          <BellRing size={20} />
-          <span>{t("Reminders due")}</span>
-          <strong>{result.summary.reminders_due}</strong>
-        </article>
-        <article className="panel">
-          <ShieldCheck size={20} />
-          <span>{t("Protected value")}</span>
-          <strong>{money(result.summary.protected_value_minor, locale)}</strong>
-        </article>
-      </section>
-      <p className="field-help protection-definition">
-        {t(
-          "Protected value counts only paid deposits retained after a no-show or a cancellation after the refund deadline. It is not total revenue or forecast revenue.",
-        )}
-      </p>
-
-      <PolicyPanel enabled={result.policy.enabled}>
-        <summary>
-          {t("POLICY")} ·{" "}
-          {result.policy.enabled
-            ? locale === "pt"
-              ? "Ativa"
-              : "Enabled"
-            : locale === "pt"
-              ? "Inativa"
-              : "Disabled"}
-        </summary>
-        <div className="section-heading compact">
-          <span className="eyebrow">{t("POLICY")}</span>
-          <h2>{t("Set transparent rules")}</h2>
-          <p>
+      {enabled && (
+        <>
+          <nav className="jump-links">
+            <a className="button primary" href="#attention">
+              {t("Visits needing attention")} · {actionable.length}
+            </a>
+            <a className="button secondary" href="#policy">
+              {t("Set transparent rules")}
+            </a>
+          </nav>
+          <section className="protection-summary" aria-label={t("Summary")}>
+            <article className="panel">
+              <TriangleAlert size={20} />
+              <span>{t("At-risk upcoming visits")}</span>
+              <strong>{result.summary.at_risk_upcoming}</strong>
+            </article>
+            <article className="panel">
+              <CreditCard size={20} />
+              <span>{t("Deposits secured")}</span>
+              <strong>
+                {money(result.summary.deposit_secured_minor, locale)}
+              </strong>
+            </article>
+            <article className="panel">
+              <BellRing size={20} />
+              <span>{t("Reminders due")}</span>
+              <strong>{result.summary.reminders_due}</strong>
+            </article>
+            <article className="panel">
+              <ShieldCheck size={20} />
+              <span>{t("Protected value")}</span>
+              <strong>
+                {money(result.summary.protected_value_minor, locale)}
+              </strong>
+            </article>
+          </section>
+          <p className="field-help protection-definition">
             {t(
-              "Attendance history determines a visible risk tier. No opaque score or protected characteristic is used.",
+              "Protected value counts only paid deposits retained after a no-show or a cancellation after the refund deadline. It is not total revenue or forecast revenue.",
             )}
           </p>
-        </div>
-        <ProtectionPolicyForm slug={slug} policy={result.policy} />
-        <p className="field-help">
-          {result.stripeConfigured
-            ? t(
-                "Stripe Checkout is configured. Eligible local payment methods are controlled in the Stripe account.",
-              )
-            : t(
-                "Stripe Checkout is not configured. Deposits can be recorded manually for the pilot workflow.",
+        </>
+      )}{" "}
+      {enabled && (
+        <PolicyPanel enabled={result.policy.enabled}>
+          <summary>
+            {t("POLICY")} ·{" "}
+            {result.policy.enabled
+              ? locale === "pt"
+                ? "Ativa"
+                : "Enabled"
+              : locale === "pt"
+                ? "Inativa"
+                : "Disabled"}
+          </summary>
+          <div className="section-heading compact">
+            <span className="eyebrow">{t("POLICY")}</span>
+            <h2>{t("Set transparent rules")}</h2>
+            <p>
+              {t(
+                "Attendance history determines a visible risk tier. No opaque score or protected characteristic is used.",
               )}
-        </p>
-      </PolicyPanel>
-
+            </p>
+          </div>
+          <ProtectionPolicyForm slug={slug} policy={result.policy} />
+          <p className="field-help">
+            {result.stripeConfigured
+              ? t(
+                  "Stripe Checkout is configured. Eligible local payment methods are controlled in the Stripe account.",
+                )
+              : t(
+                  "Stripe Checkout is not configured. Deposits can be recorded manually for the pilot workflow.",
+                )}
+          </p>
+        </PolicyPanel>
+      )}
       <section id="attention" className="protection-list-section">
         <div className="section-heading compact">
           <span className="eyebrow">{t("ACTION QUEUE")}</span>
@@ -184,7 +193,7 @@ export default async function RevenueProtection({
                         />
                       </>
                     )}
-                  {appointment.reminder_state === "due" && (
+                  {enabled && appointment.reminder_state === "due" && (
                     <RecordReminderButton
                       slug={slug}
                       appointment={appointment.appointment_id}
@@ -213,8 +222,7 @@ export default async function RevenueProtection({
           )}
         </div>
       </section>
-
-      {protectedAppointments.length > 0 && (
+      {enabled && protectedAppointments.length > 0 && (
         <section className="panel protected-evidence">
           <div className="section-heading compact">
             <span className="eyebrow">{t("EVIDENCE")}</span>

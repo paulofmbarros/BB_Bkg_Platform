@@ -2,10 +2,10 @@ import "server-only";
 import { headers } from "next/headers";
 import { getPublicShop } from "@/modules/businesses/public-query";
 import { notFound } from "next/navigation";
-export async function bookingShop() {
+export async function bookingShop(managing = false) {
   const host = (await headers()).get("x-shop-host") ?? "";
   const shop = await getPublicShop(host);
-  if (!shop.booking_enabled) notFound();
+  if (!managing && !shop.booking_enabled) notFound();
   return shop;
 }
 export function publicShopUrl(host: string) {

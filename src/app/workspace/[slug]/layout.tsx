@@ -1,3 +1,4 @@
+import { BillingNotice } from "@/components/subscription-panel";
 import Link from "next/link";
 import { ArrowUpRight, LifeBuoy, ShieldCheck } from "lucide-react";
 import { Navigation } from "@/components/navigation";
@@ -12,7 +13,7 @@ export default async function WorkspaceLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const { tenant, user, role, supportMode } = await requireTenant(slug);
+  const { tenant, user, role, access, supportMode } = await requireTenant(slug);
   // Platform administrators always work in English, including support mode.
   const locale = supportMode ? "en" : localeOrEnglish(tenant.workspace_locale);
   const t = translator(locale);
@@ -20,6 +21,7 @@ export default async function WorkspaceLayout({
     <LocaleProvider locale={locale}>
       <div className="workspace" lang={locale === "pt" ? "pt-PT" : "en"}>
         <Navigation
+          access={access}
           slug={slug}
           name={tenant.name}
           role={role}
@@ -62,6 +64,9 @@ export default async function WorkspaceLayout({
             </div>
           </header>
           <main tabIndex={-1} id="main-content" className="main-content">
+            {role === "owner" && !supportMode && (
+              <BillingNotice slug={slug} pt={locale === "pt"} />
+            )}
             {children}
           </main>
           <footer className="workspace-footer">

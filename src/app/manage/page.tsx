@@ -5,7 +5,7 @@ import { shopTheme } from "@/lib/format";
 import { LocaleProvider } from "@/i18n/provider";
 import { localeOrEnglish, translator } from "@/i18n/locales";
 export async function generateMetadata() {
-  const shop = await bookingShop();
+  const shop = await bookingShop(true);
   const t = translator(localeOrEnglish(shop.public_locale));
   return {
     title: { absolute: `${t("Your appointment.")} · ${shop.name}` },
@@ -14,7 +14,7 @@ export async function generateMetadata() {
   };
 }
 export default async function Manage() {
-  const shop = await bookingShop();
+  const shop = await bookingShop(true);
   const locale = localeOrEnglish(shop.public_locale);
   const t = translator(locale);
   return (

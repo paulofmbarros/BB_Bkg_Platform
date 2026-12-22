@@ -111,9 +111,11 @@ export async function getDailySignals(
     })
     .nullable();
   return {
-    protection: protectedVisit.parse(visit.data),
+    protection: b.access.includes("protection")
+      ? protectedVisit.parse(visit.data)
+      : null,
     refund: protectedVisit.parse(refund.data),
-    release: match.parse(release.data),
+    release: b.access.includes("recovery") ? match.parse(release.data) : null,
     outcome: outcome.data,
     incomplete: [visit, release, outcome, refund].some((r) => r.error),
   };
