@@ -1654,6 +1654,10 @@ export type Database = {
       }
     }
     Functions: {
+      revenue_at_risk: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       intelligence_report: {
         Args: { p_date: string; p_period: string; p_tenant: string }
         Returns: Json

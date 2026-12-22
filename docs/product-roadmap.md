@@ -149,7 +149,7 @@ Find actionable revenue opportunities proactively once sufficient operational da
 - capacity utilization and revenue per available hour;
 - demand by day and hour, service mix and staff capacity;
 - rebooking, retention and break-even indicators;
-- revenue-at-risk and opportunity detection;
+- revenue-at-risk detection (implemented for flagged bookings, unfilled time and at-risk customers) and opportunity detection;
 - a daily brief that connects an observation to a concrete action.
 
 ### Gate

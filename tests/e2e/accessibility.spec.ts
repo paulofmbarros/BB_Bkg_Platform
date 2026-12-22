@@ -24,6 +24,14 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
       .waitFor();
     if (path.endsWith("/revenue-intelligence")) {
       const report = page.getByRole("region", { name: "Revenue intelligence" });
+      const risk = page.getByRole("region", { name: "Revenue at risk" });
+      await expect(
+        risk.getByRole("link", { name: "Review flagged bookings" }),
+      ).toHaveAttribute("href", /revenue-protection$/);
+      await expect(
+        risk.getByRole("heading", { name: "Unfilled time" }),
+      ).toBeVisible();
+      const outlook = await risk.locator("header strong").innerText();
       const retention = page.getByRole("region", {
         name: "Rebooking and retention",
       });
@@ -39,6 +47,7 @@ test("owner screens and customer page meet automated WCAG AA checks", async ({
       await report.getByLabel("Date", { exact: true }).fill("2028-02-14");
       await report.getByRole("button", { name: "View report" }).click();
       await expect(daily.locator("tbody tr")).toHaveCount(29);
+      await expect(risk.locator("header strong")).toHaveText(outlook);
       const mix = page.getByRole("region", { name: "Service mix" });
       const staffFilter = mix.getByRole("combobox", {
         name: "Filter services by team member",

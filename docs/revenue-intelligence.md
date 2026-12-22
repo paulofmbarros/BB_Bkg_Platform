@@ -23,6 +23,16 @@ Choose a day, week or month and select **View report**. The heatmap groups the s
 
 Cancelled and missed visits are excluded. Starts outside the current schedule remain visible in the starts view. Both occurrences of the repeated autumn hour contribute to the same cell and count as one open date.
 
+## Revenue at risk
+
+The live outlook refreshes when you load the report. It covers the remainder of today and the next six Lisbon calendar days even when you select a historical month. These figures describe separate scenarios. Adding them could count a customer and the slot they might fill twice.
+
+- **Flagged booking balance** includes future confirmed appointments with elevated or high attendance risk, a pending required deposit or a due reminder. A €40 booking with two flags and a €10 paid deposit contributes €30 once. Refunds increase the outstanding balance again. A deposit can still be refundable. Open Revenue protection to check individual cases.
+- **Unfilled time** uses the most frequently completed eligible service since midnight 90 days ago. Ties and shops without history use alphabetical order. The estimate uses its current price and the booking engine’s schedule, notice and cleanup rules. Empty slots exclude cancelled intervals. Open cancellations count separately only when the original service and start are still available. Duplicate and overlapping released times for the same staff member count once. Expand the daily list to review live availability and matches in Revenue recovery.
+- **At-risk customers today** uses the current customer directory segment. Each customer contributes one historical average completed ticket. These customers have no upcoming appointment and last visited 60–119 days ago. Profiles needing review are excluded. Review the customer list before considering outreach.
+
+These are indicators for review. They do not predict losses, trigger messages or change recovered or protected revenue.
+
 ## Service mix and staff performance
 
 Select a team member in **Service mix** to recalculate both shares for that person. The staff comparison stays team-wide. Services with visits only in the previous period remain visible for comparison. Names reflect the current service catalogue and roster.

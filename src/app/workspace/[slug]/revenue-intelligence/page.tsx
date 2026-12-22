@@ -1,3 +1,4 @@
+import { RevenueAtRisk } from "@/components/revenue-at-risk";
 import { RetentionIndicators } from "@/components/retention-indicators";
 import { ServiceMix } from "@/components/service-mix";
 import { DemandHeatmap } from "@/components/demand-heatmap";
@@ -34,11 +35,14 @@ export default async function Intelligence({
     .refine((value) => value >= "1900-01-01" && value <= "9998-12-31")
     .catch(today)
     .parse(filters.date);
-  const { data, error } = await db.rpc("intelligence_report", {
-    p_tenant: tenant.id,
-    p_date: date,
-    p_period: period,
-  });
+  const [{ data, error }, risk] = await Promise.all([
+    db.rpc("intelligence_report", {
+      p_tenant: tenant.id,
+      p_date: date,
+      p_period: period,
+    }),
+    db.rpc("revenue_at_risk", { p_tenant: tenant.id }),
+  ]);
   if (error?.code === "42501") notFound();
   if (error) throw new Error("Could not load capacity.");
   const { current, prior, team, days, start, end, previous, demand, mix } =
@@ -197,6 +201,15 @@ export default async function Intelligence({
           locale={locale}
           period={range(start, end)}
         />
+        {risk.error ? (
+          <p role="alert">
+            {pt
+              ? "Não foi possível carregar a receita em risco."
+              : "Could not load revenue at risk."}
+          </p>
+        ) : (
+          <RevenueAtRisk data={risk.data} slug={slug} pt={pt} />
+        )}
         <RetentionIndicators
           data={data}
           pt={pt}
