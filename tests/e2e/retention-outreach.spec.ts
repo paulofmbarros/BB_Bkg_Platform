@@ -18,7 +18,8 @@ test("owner records consent and outreach, then attributes a rebooking", async ({
   const atDaysAgo = (days: number) => {
     const date = new Date();
     date.setUTCDate(date.getUTCDate() - days);
-    date.setUTCHours(10, 0, 0, 0);
+    // Keep the 50-minute visit clear of seeded shop hours and the 04:00 UTC integration fixture.
+    date.setUTCHours(5, 0, 0, 0);
     return date;
   };
 

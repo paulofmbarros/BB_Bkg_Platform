@@ -54,7 +54,7 @@ Guest details create an unverified customer row, without marketing consent. Emai
 
 Management tokens are stored only as SHA-256 hashes. Links carry the token in the URL fragment, which is not sent in the page request or referrer. The client submits it in a POST body to the same-origin API. There is no email lookup/recovery endpoint and no booking email is sent. This is a capability link, not email-verified identity. Owners can manage appointments through their authenticated calendar when a guest loses a link.
 
-Booking entitlement is off unless explicitly provisioned; only synthetic seed tenants opt in. Durable database limits cap creation at 60 bookings per tenant/hour and 5 per normalized email/hour, including cancelled bookings. These bound local-demo abuse but are not sufficient for a public launch: add challenge verification and trusted-edge rate limits before enabling a real tenant.
+Booking entitlement is off unless explicitly provisioned; only synthetic seed tenants opt in. Durable database limits cap creation at 60 bookings per tenant/hour and 5 per normalized email/hour, including cancelled bookings. The server verifies Vercel BotID before submitting new public bookings with its server-only client. Direct guest and signed-in booking creation grants are revoked. Configure Vercel rate limits before enabling a real tenant. See [the security checklist](p0-security.md).
 
 ## Customer profiles and history
 

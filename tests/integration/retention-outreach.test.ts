@@ -24,7 +24,8 @@ let outreachId = "";
 const atDaysAgo = (days: number) => {
   const date = new Date();
   date.setUTCDate(date.getUTCDate() - days);
-  date.setUTCHours(10, 0, 0, 0);
+  // Keep synthetic history outside seeded business hours.
+  date.setUTCHours(4, 0, 0, 0);
   return date;
 };
 

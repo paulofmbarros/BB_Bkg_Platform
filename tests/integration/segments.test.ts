@@ -44,6 +44,8 @@ beforeAll(async () => {
     const aid = crypto.randomUUID();
     appointments.push(aid);
     const start = new Date(Date.now() - (80 + i * 30) * 86400000);
+    // Keep historical fixtures outside the seeded barber's working hours.
+    start.setUTCHours(4, 0, 0, 0);
     expect(
       (
         await admin.from("appointments").insert({

@@ -1,5 +1,7 @@
 # Platform administration
 
+Follow the [security checklist](p0-security.md) for administrator MFA, booking protection and recovery verification before rollout.
+
 The central workspace now has an administrator area at `/admin`. Platform operators sign in through the normal login page and land on the client directory. Shop owners, managers and staff cannot open it or call its database operations. Shop hostnames reject administration routes entirely.
 
 ## Managing a client

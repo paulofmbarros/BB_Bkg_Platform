@@ -87,7 +87,7 @@ beforeAll(async () => {
       p_day: addDays(shopDate(), i),
     });
     if (slots.data?.length) {
-      const booked = await guest.rpc("create_booking", {
+      const booked = await admin.rpc("create_booking", {
         p_host: host,
         p_service: "10000000-0000-4000-8000-000000000001",
         p_staff: "30000000-0000-4000-8000-000000000001",

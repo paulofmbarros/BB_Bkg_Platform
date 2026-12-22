@@ -1,3 +1,5 @@
+import { ServiceMix } from "@/components/service-mix";
+import { DemandHeatmap } from "@/components/demand-heatmap";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -31,14 +33,14 @@ export default async function Intelligence({
     .refine((value) => value >= "1900-01-01" && value <= "9998-12-31")
     .catch(today)
     .parse(filters.date);
-  const { data, error } = await db.rpc("capacity_report", {
+  const { data, error } = await db.rpc("performance_report", {
     p_tenant: tenant.id,
     p_date: date,
     p_period: period,
   });
   if (error?.code === "42501") notFound();
   if (error) throw new Error("Could not load capacity.");
-  const { current, prior, team, days, start, end, previous } =
+  const { current, prior, team, days, start, end, previous, demand, mix } =
     capacityReport(data);
   const locale = localeOrEnglish(tenant.workspace_locale);
   const pt = locale === "pt";
@@ -188,8 +190,30 @@ export default async function Intelligence({
             </p>
           )}
         </section>
-        <section className="panel capacity-team">
-          <h2>{pt ? "Por profissional" : "By team member"}</h2>
+        <DemandHeatmap
+          key={start + end}
+          cells={demand}
+          locale={locale}
+          period={range(start, end)}
+        />
+        <ServiceMix
+          key={start + end + "mix"}
+          rows={mix}
+          staff={team.map(({ id, name }) => ({ id, name }))}
+          locale={locale}
+          period={range(start, end)}
+          previous={range(previous, addDays(start, -1))}
+        />
+        <section
+          className="panel capacity-team"
+          aria-label={pt ? "Desempenho da equipa" : "Staff performance"}
+        >
+          <h2>{pt ? "Desempenho da equipa" : "Staff performance"}</h2>
+          <p className="field-help">
+            {pt
+              ? "A comparência divide as visitas concluídas pelo total de visitas concluídas e faltas. O valor médio usa apenas visitas concluídas."
+              : "Attendance is completed visits divided by completed visits plus no-shows. Average ticket uses completed visits only."}
+          </p>
           {!team.length && (
             <p>
               {pt
@@ -215,6 +239,28 @@ export default async function Intelligence({
                   [unused, hours(member.unused)],
                   [completed, price(member.earned)],
                   [perHour, price(member.perHour)],
+                  [
+                    pt ? "Concluídas" : "Completed visits",
+                    String(member.performance.completed),
+                  ],
+                  [
+                    pt ? "Valor médio" : "Average ticket",
+                    price(member.performance.average),
+                  ],
+                  [
+                    pt ? "Confirmadas" : "Confirmed",
+                    String(member.performance.confirmed),
+                  ],
+                  [
+                    pt ? "Canceladas / faltas" : "Cancelled / no-shows",
+                    member.performance.cancelled +
+                      " / " +
+                      member.performance.missed,
+                  ],
+                  [
+                    pt ? "Comparência" : "Attendance",
+                    rate(member.performance.attendance),
+                  ],
                 ].map(([key, value]) => (
                   <div key={key}>
                     <dt>{key}</dt>
@@ -222,6 +268,14 @@ export default async function Intelligence({
                   </div>
                 ))}
               </dl>
+              <p className="field-help">
+                {previousLabel} · {range(previous, addDays(start, -1))} ·{" "}
+                {member.previous.completed}{" "}
+                {pt ? "visitas concluídas" : "completed visits"} ·{" "}
+                {price(member.previous.value)} · {utilization}{" "}
+                {rate(member.previousCapacity.utilization)} · {perHour}{" "}
+                {price(member.previousCapacity.perHour)}
+              </p>
             </article>
           ))}
         </section>

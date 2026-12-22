@@ -1654,6 +1654,10 @@ export type Database = {
       }
     }
     Functions: {
+      performance_report: {
+        Args: { p_date: string; p_period: string; p_tenant: string }
+        Returns: Json
+      }
       capacity_report: {
         Args: { p_date: string; p_period: string; p_tenant: string }
         Returns: Json
@@ -1770,6 +1774,7 @@ export type Database = {
       }
       get_public_shop: { Args: { p_hostname: string }; Returns: Json }
       is_platform_admin: { Args: never; Returns: boolean }
+      platform_mfa_required: { Args: never; Returns: boolean }
       link_customers: {
         Args: {
           p_confirmation: string

@@ -39,6 +39,7 @@ export default async function Home() {
   if (!user) redirect("/login");
   const { data: platformAdmin } = await db.rpc("is_platform_admin");
   if (platformAdmin) redirect("/admin");
+  if ((await db.rpc("platform_mfa_required")).data) redirect("/mfa");
   const { data: tenants } = await db
     .from("tenants")
     .select("slug,name")

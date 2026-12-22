@@ -1,6 +1,7 @@
 import { type NextRequest } from "next/server";
 import { z } from "zod";
-import { createPublicClient } from "@/lib/supabase/server";
+import { verifiedBookingRequest } from "@/modules/bookings/verification";
+import { createSupportClient, createPublicClient } from "@/lib/supabase/server";
 import { normalizeHost } from "@/modules/tenancy/host";
 const uuid = z.uuid();
 const token = z.string().regex(/^[a-f0-9]{64}$/);
@@ -93,7 +94,14 @@ export async function POST(request: NextRequest) {
   const value = parsed.data,
     db = createPublicClient();
   if (value.action === "create") {
-    const { data, error } = await db.rpc("create_booking", {
+    if (!(await verifiedBookingRequest()))
+      return reply(
+        {
+          error: "Booking verification failed. Reload the page and try again.",
+        },
+        403,
+      );
+    const { data, error } = await createSupportClient().rpc("create_booking", {
       p_host: host,
       p_service: value.service,
       p_staff: value.staff,

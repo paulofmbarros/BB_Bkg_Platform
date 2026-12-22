@@ -13,6 +13,26 @@ Owners and managers can open **Revenue intelligence** to compare a Lisbon calend
 
 For example, 16 booked hours across 24 available staff hours produce 66.7% utilization and eight unused hours. If completed services total €800, revenue per available hour is €33.33.
 
+## Demand by weekday and hour
+
+Choose a day, week or month and select **View report**. The heatmap groups the selected period by Lisbon weekday and hour across the team. It measures observed bookings. It cannot estimate requests that were turned away.
+
+- **Appointment starts** counts each confirmed or completed visit once. Darker cells have more starts relative to the busiest cell. Monthly counts can include four or five occurrences of a weekday. Select a cell to check how many dates had capacity that hour.
+- **Utilization** divides total booked staff time within the hour by total available staff time across those dates. A visit from 10:45 to 11:15 with 15 minutes of cleanup adds one start at 10:00, 15 occupied minutes to the 10:00 hour and 30 to the 11:00 hour. A dash means no capacity in this view. Zero means available time went unused.
+- **Most starts** and **Most unused time** select the corresponding weekday and hour. Ties show the first weekday and hour, starting Monday. Unused staff time can span several people or dates. Check the daily capacity links for actual openings.
+
+Cancelled and missed visits are excluded. Starts outside the current schedule remain visible in the starts view. Both occurrences of the repeated autumn hour contribute to the same cell and count as one open date.
+
+## Service mix and staff performance
+
+Select a team member in **Service mix** to recalculate both shares for that person. The staff comparison stays team-wide. Services with visits only in the previous period remain visible for comparison. Names reflect the current service catalogue and roster.
+
+For example, if beard trims account for 10 of 40 completed visits and €150 of €1,000 in completed service value, they represent 25% of visits and 15% of value. The average ticket for a trim is €15. If each trim takes 20 minutes, that works out to €45 per service hour.
+
+- **Average ticket** divides recorded service value by completed visits, including free visits. Service value uses the price saved on each appointment and does not track payments.
+- **Value per service hour** uses the recorded duration of completed services, excluding cleanup. Revenue per available hour uses all available staff hours.
+- **Attendance** divides completed visits by completed visits plus no-shows. Confirmed and cancelled appointments appear separately and do not enter this calculation. Check the visit counts before comparing staff, especially over short periods.
+
 ## Historical limits
 
 Noma uses the current roster, weekly hours and dated exceptions. It has no historical shift snapshots. A change to a weekly schedule or a staff deactivation can change a past period’s denominator. Completed visits outside the current schedule still count toward service value. The report flags booked time outside the schedule and excludes those hours from utilization. Compare periods with similar schedules and check pending outcomes before drawing conclusions.
