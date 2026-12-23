@@ -1,4 +1,5 @@
 import "server-only";
+import { sandboxStripe } from "@/lib/stripe";
 import { createSupportClient } from "@/lib/supabase/server";
 import type { Account, Plan, Invoice } from "./model";
 
@@ -11,26 +12,21 @@ export function configured() {
     process.env.BILLING_ENROLLMENT === "enabled",
   );
 }
-export async function stripe<T>(
+export function billingClient() {
+  return sandboxStripe(process.env.BILLING_STRIPE_KEY);
+}
+// The SDK's current resource types omit fields used by the pinned billing API.
+async function stripe<T>(
   path: string,
   fields?: Record<string, string>,
   key?: string,
 ): Promise<T> {
-  const token = process.env.BILLING_STRIPE_KEY;
-  if (!token) throw Error("Billing unavailable");
-  const response = await fetch("https://api.stripe.com/v1/" + path, {
-    method: fields ? "POST" : "GET",
-    cache: "no-store",
-    signal: AbortSignal.timeout(12000),
-    headers: {
-      Authorization: "Bearer " + token,
-      "Stripe-Version": "2024-06-20",
-      ...(key ? { "Idempotency-Key": key } : {}),
-    },
-    body: fields ? new URLSearchParams(fields) : undefined,
-  });
-  if (!response.ok) throw Error("Provider request failed");
-  return response.json();
+  return billingClient().rawRequest(
+    fields ? "POST" : "GET",
+    "/v1/" + path,
+    fields,
+    key ? { idempotencyKey: key } : {},
+  );
 }
 type Sub = {
   id: string;
@@ -39,7 +35,7 @@ type Sub = {
   current_period_end: number;
   cancel_at_period_end: boolean;
   schedule: string | null;
-  items: { data: { price: { id: string } }[] };
+  items: { data: { quantity: number; price: { id: string } }[] };
 };
 type Bill = {
   id: string;
@@ -75,6 +71,7 @@ async function list<T extends { id: string }>(path: string) {
   }
 }
 // Claim by compare-and-set. Only the holder may apply results or release the lease.
+export class AccountBusy extends Error {}
 export async function claimAccount(id: string, revision?: number) {
   const db = createSupportClient();
   await db
@@ -90,14 +87,27 @@ export async function claimAccount(id: string, revision?: number) {
     .eq("tenant_id", id)
     .is("locked_until", null);
   if (revision !== undefined) query = query.eq("revision", revision);
-  const { data: account } = await query.select().single().throwOnError();
+  const { data: account } = await query.select().maybeSingle().throwOnError();
+  if (!account) throw new AccountBusy("Account busy or changed");
   return { account, until };
 }
-export async function sync(id: string) {
+export async function sync(id: string, eventId?: string) {
   const db = createSupportClient();
   const { account: a, until } = await claimAccount(id);
   try {
     if (!a.customer_id) throw Error("Missing billing customer");
+    // Use database event IDs rather than comparing app and database clocks.
+    // Deliveries arriving during the Stripe reads must trigger a later sync.
+    const { data: pending } = await db
+      .from("billing_events")
+      .select("id")
+      .eq("tenant_id", id)
+      .is("processed_at", null)
+      .order("received_at")
+      .limit(100)
+      .throwOnError();
+    if (eventId && !pending.some((row) => row.id === eventId))
+      pending.push({ id: eventId });
     const [subs, bills, catalog] = await Promise.all([
       list<Sub>("subscriptions?status=all&customer=" + a.customer_id),
       list<Bill>("invoices?customer=" + a.customer_id),
@@ -117,6 +127,7 @@ export async function sync(id: string) {
       if (
         !plan ||
         sub.items.data.length !== 1 ||
+        sub.items.data[0].quantity !== 1 ||
         (!a.subscription_id && a.pending !== plan.code) ||
         (a.subscription_id && sub.id !== a.subscription_id)
       )
@@ -204,13 +215,17 @@ export async function sync(id: string) {
       .select()
       .single()
       .throwOnError();
-    await db
-      .from("billing_events")
-      .update({ processed_at: new Date().toISOString() })
-      .eq("tenant_id", id)
-      .is("processed_at", null)
-      .lte("received_at", new Date(Date.parse(until) - 120000).toISOString())
-      .throwOnError();
+    if (pending.length)
+      await db
+        .from("billing_events")
+        .update({ processed_at: new Date().toISOString() })
+        .eq("tenant_id", id)
+        .is("processed_at", null)
+        .in(
+          "id",
+          pending.map((row) => row.id),
+        )
+        .throwOnError();
   } catch (e) {
     await db
       .from("billing_accounts")
@@ -227,14 +242,12 @@ export async function sync(id: string) {
 }
 export async function checkPrice(p: Plan) {
   if (!configured() || !p.price_id) throw Error("Enrollment unavailable");
-  const price = await stripe<{
-    active: boolean;
-    currency: string;
-    unit_amount: number;
-    recurring: { interval: string; interval_count: number };
-  }>("prices/" + p.price_id);
+  const price = await billingClient().prices.retrieve(p.price_id);
   if (
     !price.active ||
+    price.livemode ||
+    price.billing_scheme !== "per_unit" ||
+    price.recurring?.usage_type !== "licensed" ||
     price.currency !== "eur" ||
     price.unit_amount !== p.monthly_minor ||
     price.recurring.interval !== "month" ||

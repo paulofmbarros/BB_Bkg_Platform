@@ -1,3 +1,4 @@
+import Stripe from "stripe";
 import { vi } from "vitest";
 import { createHmac } from "node:crypto";
 import { POST } from "../../src/app/api/stripe/subscription/route";
@@ -276,7 +277,7 @@ it("reconciles signed subscription events without double counting or trusting ar
   const customer = "cus_" + id;
   const invoice = "in_" + id;
   const secret = "fixture-only";
-  const localFetch = globalThis.fetch;
+
   const billing = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
   });
@@ -293,7 +294,9 @@ it("reconciles signed subscription events without double counting or trusting ar
     const body = JSON.stringify({
       id: key + id,
       type: "invoice.paid",
-      data: { object: { customer } },
+      object: "event",
+      livemode: false,
+      data: { object: { id: invoice, customer } },
     });
     const timestamp = Math.floor(Date.now() / 1000);
     const signature = createHmac("sha256", valid ? secret : "invalid")
@@ -315,7 +318,7 @@ it("reconciles signed subscription events without double counting or trusting ar
     current_period_start: start,
     current_period_end: end,
     cancel_at_period_end: false,
-    items: { data: [{ price: { id: code } }] },
+    items: { data: [{ quantity: 1, price: { id: code } }] },
   };
   const bill = {
     id: invoice,
@@ -332,14 +335,17 @@ it("reconciles signed subscription events without double counting or trusting ar
     status_transitions: { paid_at: start },
     lines: { data: [] },
   };
-  vi.stubEnv("BILLING_STRIPE_KEY", "fixture");
+  vi.stubEnv("BILLING_STRIPE_KEY", "sk_test_fixture");
   vi.stubEnv("BILLING_WEBHOOK_SECRET", secret);
   let requests = 0;
-  vi.stubGlobal(
-    "fetch",
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      const u = new URL(input instanceof Request ? input.url : input);
-      if (u.hostname !== "api.stripe.com") return localFetch(input, init);
+  const transport = vi
+    .spyOn(Stripe.prototype, "rawRequest")
+    .mockImplementation(async (method, path) => {
+      expect(method).toBe("GET");
+      const u = new URL(path, "https://api.stripe.com");
+      expect(["/v1/subscriptions", "/v1/invoices", "/v1/refunds"]).toContain(
+        u.pathname,
+      );
       requests++;
       const data =
         u.pathname === "/v1/subscriptions"
@@ -354,19 +360,30 @@ it("reconciles signed subscription events without double counting or trusting ar
                   created: end,
                 },
               ];
-      return Response.json({ data, has_more: false });
-    },
-  );
+      return { data, has_more: false };
+    });
   try {
     sql(`insert into public.billing_plans(code,label,features,monthly_minor,price_id) values ('${code}','Fixture','{booking}',5000,'${code}');
  update public.billing_accounts set customer_id='${customer}',pending='${code}',enforce=true where tenant_id='${id}';`);
     expect((await event("fake", false)).status).toBe(400);
     expect(requests).toBe(0);
-    expect((await event("first")).status).toBe(200);
+    expect((await event("first")).status).toBe(204);
     expect((await account()).state).toBe("active");
     const count = requests;
     await event("first");
     expect(requests).toBe(count);
+    const concurrent = await Promise.all([
+      event("parallelA"),
+      event("parallelB"),
+    ]);
+    expect(concurrent.map((response) => response.status)).toEqual([204, 204]);
+    const { data: events } = await billing
+      .from("billing_events")
+      .select("processed_at")
+      .eq("tenant_id", id)
+      .throwOnError();
+    expect(events).toHaveLength(3);
+    expect(events.every((row) => row.processed_at)).toBe(true);
     sub.status = "past_due";
     await event("older");
     expect((await account()).state).toBe("past_due");
@@ -408,7 +425,7 @@ it("reconciles signed subscription events without double counting or trusting ar
     await sync(id);
     expect((await account()).state).toBe("canceled");
   } finally {
-    vi.unstubAllGlobals();
+    transport.mockRestore();
     vi.unstubAllEnvs();
     sql(
       `update public.billing_accounts set plan='legacy',pending=null where tenant_id='${id}';delete from public.billing_plans where code='${code}';`,

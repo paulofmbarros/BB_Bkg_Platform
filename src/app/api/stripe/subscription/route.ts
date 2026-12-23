@@ -1,37 +1,23 @@
-import { validStripeSignature } from "@/modules/revenue-protection/stripe";
+import { sandboxEvent } from "@/modules/revenue-protection/stripe";
 import { createSupportClient } from "@/lib/supabase/server";
-import { sync } from "@/modules/billing/provider";
-import { z } from "zod";
+import { AccountBusy, sync } from "@/modules/billing/provider";
+import { setTimeout as delay } from "node:timers/promises";
+
 export async function POST(request: Request) {
-  const body = await request.text(),
-    secret = process.env.BILLING_WEBHOOK_SECRET;
-  if (
-    !secret ||
-    !validStripeSignature(
-      body,
-      request.headers.get("stripe-signature") ?? "",
-      secret,
-    )
-  )
-    return new Response(null, { status: 400 });
-  const event = z
-    .object({
-      id: z.string(),
-      type: z.string(),
-      data: z.object({ object: z.object({ customer: z.string().nullish() }) }),
-    })
-    .safeParse(JSON.parse(body));
-  if (!event.success) return new Response(null, { status: 400 });
+  const event = await sandboxEvent(request, process.env.BILLING_WEBHOOK_SECRET);
+  if (!event) return new Response(null, { status: 400 });
   const {
     id,
     type,
     data: { object },
-  } = event.data;
+  } = event;
   if (
-    !object.customer ||
-    !/^(customer\.subscription\.|invoice\.|checkout\.session\.|charge\.refunded)/.test(
+    !/^(customer\.subscription\.|invoice\.|checkout\.session\.|charge\.refunded$)/.test(
       type,
-    )
+    ) ||
+    !("customer" in object) ||
+    typeof object.customer !== "string" ||
+    ("mode" in object && object.mode !== "subscription")
   )
     return new Response(null, { status: 204 });
   const db = createSupportClient();
@@ -41,18 +27,29 @@ export async function POST(request: Request) {
     .eq("customer_id", object.customer)
     .maybeSingle()
     .throwOnError();
-  if (a) {
-    await db
-      .from("billing_events")
-      .upsert({ id, tenant_id: a.tenant_id }, { ignoreDuplicates: true })
-      .throwOnError();
+  if (!a) return new Response(null, { status: 204 });
+  await db
+    .from("billing_events")
+    .upsert({ id, tenant_id: a.tenant_id }, { ignoreDuplicates: true })
+    .throwOnError();
+  // Another delivery may finish this event while we wait for its account lease.
+  for (const wait of [0, 150, 350, 750, 1500]) {
+    if (wait) await delay(wait);
     const { data: row } = await db
       .from("billing_events")
       .select("processed_at")
       .eq("id", id)
+      .eq("tenant_id", a.tenant_id)
       .single()
       .throwOnError();
-    if (!row.processed_at) await sync(a.tenant_id);
+    if (row.processed_at) return new Response(null, { status: 204 });
+    try {
+      await sync(a.tenant_id, id);
+      return new Response(null, { status: 204 });
+    } catch (error) {
+      if (!(error instanceof AccountBusy)) break;
+    }
   }
-  return Response.json({ received: true });
+  // Never acknowledge an unfinished event. Stripe can retry after the lease expires.
+  return new Response(null, { status: 503, headers: { "Retry-After": "5" } });
 }

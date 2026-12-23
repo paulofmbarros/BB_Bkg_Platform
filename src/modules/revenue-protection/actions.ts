@@ -1,4 +1,5 @@
 "use server";
+import { sandboxStripe } from "@/lib/stripe";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -122,28 +123,20 @@ export async function refundDeposit(
     const secret = process.env.STRIPE_SECRET_KEY;
     if (!secret || !payment.data.provider_payment_intent)
       return { ok: false, message: "Stripe refunds are not configured." };
-    const response = await fetch("https://api.stripe.com/v1/refunds", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${secret}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Idempotency-Key": `noma-refund-${payment.data.id}`,
-      },
-      body: new URLSearchParams({
-        payment_intent: payment.data.provider_payment_intent,
-      }),
-    });
-    const refund = (await response.json()) as {
-      id?: string;
-      error?: { message?: string };
-    };
-    if (!response.ok || !refund.id)
-      return {
-        ok: false,
-        message:
-          refund.error?.message ?? "Stripe could not refund this deposit.",
-      };
-    refundReference = refund.id;
+    try {
+      const refund = await sandboxStripe(secret).refunds.create(
+        { payment_intent: payment.data.provider_payment_intent },
+        { idempotencyKey: `noma-refund-${payment.data.id}` },
+      );
+      if (refund.status !== "succeeded")
+        return {
+          ok: false,
+          message: "Refund not yet confirmed. Check Stripe before retrying.",
+        };
+      refundReference = refund.id;
+    } catch {
+      return { ok: false, message: "Stripe could not confirm this refund." };
+    }
   }
   const { error } = await db.rpc("record_deposit_refund", {
     p_tenant: tenant.id,

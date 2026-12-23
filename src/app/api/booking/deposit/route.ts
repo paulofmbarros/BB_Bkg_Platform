@@ -1,3 +1,4 @@
+import { sandboxStripe } from "@/lib/stripe";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { createPublicClient, createSupportClient } from "@/lib/supabase/server";
@@ -25,16 +26,6 @@ const reply = (data: unknown, status = 200) =>
       "Referrer-Policy": "no-referrer",
     },
   });
-
-async function stripeRequest(path: string, secret: string, init?: RequestInit) {
-  return fetch(`https://api.stripe.com/v1/${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${secret}`,
-      ...(init?.headers ?? {}),
-    },
-  });
-}
 
 export async function POST(request: NextRequest) {
   const hostHeader = request.headers.get("host") ?? "";
@@ -84,66 +75,93 @@ export async function POST(request: NextRequest) {
   if (!secret)
     return reply({ error: "Online deposit payments are not configured." }, 503);
 
-  if (details.data.pending_session) {
-    const existing = await stripeRequest(
-      `checkout/sessions/${encodeURIComponent(details.data.pending_session)}`,
-      secret,
-    );
-    if (existing.ok) {
-      const session = (await existing.json()) as {
-        status?: string;
-        url?: string;
-      };
-      if (session.status === "open" && session.url)
+  try {
+    const stripe = sandboxStripe(secret);
+    const support = createSupportClient();
+    const appointment = details.data.appointment_id;
+    const source = "noma_revenue_protection";
+    const pending = details.data.pending_session;
+    const conflict = () =>
+      reply(
+        {
+          error:
+            "Payment is being confirmed. Check your booking before retrying.",
+        },
+        409,
+      );
+    if (pending) {
+      const session = await stripe.checkout.sessions.retrieve(pending);
+      if (
+        session.livemode ||
+        session.mode !== "payment" ||
+        session.metadata?.source !== source ||
+        session.metadata.appointment_id !== appointment
+      )
+        return conflict();
+      if (
+        session.status === "open" &&
+        session.url &&
+        session.amount_total === remaining &&
+        session.currency === "eur"
+      )
         return reply({ url: session.url });
+      // Completed sessions may be awaiting a delayed payment or webhook.
+      if (session.status !== "expired") return conflict();
+      const { error } = await support.rpc("finalize_stripe_deposit", {
+        p_session: pending,
+        p_payment_intent: null as unknown as string,
+        p_paid: false,
+      });
+      if (error) return conflict();
     }
-    await createSupportClient().rpc("finalize_stripe_deposit", {
-      p_session: details.data.pending_session,
-      p_payment_intent: null as unknown as string,
-      p_paid: false,
-    });
-  }
-
-  const returnUrl = `${origin.origin}/manage#${parsed.data.token}`;
-  const body = new URLSearchParams({
-    mode: "payment",
-    success_url: returnUrl,
-    cancel_url: returnUrl,
-    customer_email: details.data.customer_email,
-    "line_items[0][quantity]": "1",
-    "line_items[0][price_data][currency]": "eur",
-    "line_items[0][price_data][unit_amount]": String(remaining),
-    "line_items[0][price_data][product_data][name]": `Deposit · ${details.data.service_name}`,
-    "metadata[appointment_id]": details.data.appointment_id,
-    "metadata[source]": "noma_revenue_protection",
-    "payment_intent_data[metadata][appointment_id]":
-      details.data.appointment_id,
-    "payment_intent_data[metadata][source]": "noma_revenue_protection",
-  });
-  const checkoutResponse = await stripeRequest("checkout/sessions", secret, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
-  });
-  const checkout = (await checkoutResponse.json()) as {
-    id?: string;
-    url?: string;
-    error?: { message?: string };
-  };
-  if (!checkoutResponse.ok || !checkout.id || !checkout.url)
-    return reply(
+    // Advance the attempt only after the previous session is durably closed.
+    const { data: previous } = await support
+      .from("appointment_deposit_payments")
+      .select("id,status")
+      .eq("appointment_id", appointment)
+      .eq("provider", "stripe")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .throwOnError();
+    if (previous?.status === "pending" || previous?.status === "paid")
+      return conflict();
+    const returnUrl = `${origin.origin}/manage#${parsed.data.token}`;
+    const metadata = { appointment_id: appointment, source };
+    const checkout = await stripe.checkout.sessions.create(
       {
-        error:
-          checkout.error?.message ?? "The payment page could not be opened.",
+        mode: "payment",
+        success_url: returnUrl,
+        cancel_url: returnUrl,
+        customer_email: details.data.customer_email,
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "eur",
+              unit_amount: remaining,
+              product_data: { name: `Deposit · ${details.data.service_name}` },
+            },
+          },
+        ],
+        metadata,
+        payment_intent_data: { metadata },
       },
-      502,
+      { idempotencyKey: `deposit-${appointment}-${previous?.id ?? "initial"}` },
     );
-  const registration = await db.rpc("register_stripe_deposit_checkout", {
-    p_host: host,
-    p_token: parsed.data.token,
-    p_session: checkout.id,
-  });
-  if (registration.error)
-    return reply({ error: "The payment page could not be opened." }, 409);
-  return reply({ url: checkout.url });
+    if (checkout.livemode || checkout.status !== "open" || !checkout.url)
+      return conflict();
+    const registration = await db.rpc("register_stripe_deposit_checkout", {
+      p_host: host,
+      p_token: parsed.data.token,
+      p_session: checkout.id,
+    });
+    if (registration.error) return conflict();
+    return reply({ url: checkout.url });
+  } catch {
+    return reply(
+      { error: "Unable to confirm the payment session. Please retry." },
+      503,
+    );
+  }
 }
