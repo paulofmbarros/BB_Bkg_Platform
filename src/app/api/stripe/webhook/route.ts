@@ -1,73 +1,79 @@
 import { createSupportClient } from "@/lib/supabase/server";
-import { validStripeSignature } from "@/modules/revenue-protection/stripe";
-
-type StripeEvent = {
-  type: string;
-  data: {
-    object: {
-      id: string;
-      payment_intent?: string | { id?: string } | null;
-      amount_refunded?: number;
-      refunds?: { data?: Array<{ id?: string }> };
-    };
-  };
-};
+import { sandboxEvent } from "@/modules/revenue-protection/stripe";
 
 export async function POST(request: Request) {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  const signature = request.headers.get("stripe-signature") ?? "";
-  const payload = await request.text();
-  if (!secret || !validStripeSignature(payload, signature, secret))
-    return Response.json({ error: "Invalid signature." }, { status: 400 });
-
-  let event: StripeEvent;
-  try {
-    event = JSON.parse(payload) as StripeEvent;
-  } catch {
-    return Response.json({ error: "Invalid payload." }, { status: 400 });
-  }
-  const object = event.data.object;
-  const db = createSupportClient();
-  if (
-    event.type === "checkout.session.completed" ||
-    event.type === "checkout.session.async_payment_succeeded"
-  ) {
-    const intent =
-      typeof object.payment_intent === "string"
-        ? object.payment_intent
-        : object.payment_intent?.id;
-    const { error } = await db.rpc("finalize_stripe_deposit", {
-      p_session: object.id,
-      p_payment_intent: intent ?? (null as unknown as string),
-      p_paid: true,
-    });
-    if (error)
-      return Response.json({ error: "Update failed." }, { status: 500 });
-  } else if (
-    event.type === "checkout.session.expired" ||
-    event.type === "checkout.session.async_payment_failed"
-  ) {
-    const { error } = await db.rpc("finalize_stripe_deposit", {
-      p_session: object.id,
-      p_payment_intent: null as unknown as string,
-      p_paid: false,
-    });
-    if (error)
-      return Response.json({ error: "Update failed." }, { status: 500 });
-  } else if (event.type === "charge.refunded" && object.payment_intent) {
-    const intent =
-      typeof object.payment_intent === "string"
-        ? object.payment_intent
-        : object.payment_intent.id;
-    if (intent) {
-      const { error } = await db.rpc("finalize_stripe_refund", {
-        p_payment_intent: intent,
-        p_refund: object.refunds?.data?.at(-1)?.id ?? "stripe_webhook",
-        p_amount: object.amount_refunded ?? 0,
+  const event = await sandboxEvent(request, process.env.STRIPE_WEBHOOK_SECRET);
+  if (!event) return new Response(null, { status: 400 });
+  const ack = () => new Response(null, { status: 204 });
+  const retry = () => new Response(null, { status: 503 });
+  switch (event.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
+    case "checkout.session.expired":
+    case "checkout.session.async_payment_failed": {
+      const session = event.data.object;
+      if (
+        session.mode !== "payment" ||
+        session.metadata?.source !== "noma_revenue_protection"
+      )
+        return ack();
+      const success =
+        event.type === "checkout.session.completed" ||
+        event.type === "checkout.session.async_payment_succeeded";
+      if (success && session.payment_status !== "paid")
+        return event.type === "checkout.session.completed" ? ack() : retry();
+      const intent =
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id;
+      if (success && (!intent || session.status !== "complete")) return retry();
+      const db = createSupportClient();
+      const { data: payment, error } = await db
+        .from("appointment_deposit_payments")
+        .select("appointment_id,amount_minor,status")
+        .eq("provider", "stripe")
+        .eq("provider_reference", session.id)
+        .maybeSingle();
+      // A delivery can race the registration of the Checkout Session.
+      if (error || !payment) return retry();
+      if (payment.status !== "pending") return ack();
+      if (
+        session.metadata.appointment_id !== payment.appointment_id ||
+        session.currency !== "eur" ||
+        session.amount_total !== payment.amount_minor
+      )
+        return retry();
+      const result = await db.rpc("finalize_stripe_deposit", {
+        p_session: session.id,
+        p_payment_intent: success ? intent! : (null as unknown as string),
+        p_paid: success,
       });
-      if (error)
-        return Response.json({ error: "Update failed." }, { status: 500 });
+      return result.error ? retry() : ack();
     }
+    case "charge.refunded": {
+      const charge = event.data.object;
+      const intent =
+        typeof charge.payment_intent === "string"
+          ? charge.payment_intent
+          : charge.payment_intent?.id;
+      if (!intent || charge.metadata?.source !== "noma_revenue_protection")
+        return ack();
+      const db = createSupportClient();
+      const { data, error } = await db
+        .from("appointment_deposit_payments")
+        .select("id")
+        .eq("provider", "stripe")
+        .eq("provider_payment_intent", intent)
+        .maybeSingle();
+      if (error || !data) return retry();
+      const result = await db.rpc("finalize_stripe_refund", {
+        p_payment_intent: intent,
+        p_refund: charge.refunds?.data[0]?.id ?? event.id,
+        p_amount: charge.amount_refunded,
+      });
+      return result.error ? retry() : ack();
+    }
+    default:
+      return ack();
   }
-  return Response.json({ received: true });
 }

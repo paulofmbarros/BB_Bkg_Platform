@@ -5,13 +5,14 @@ import { createSupportClient } from "@/lib/supabase/server";
 import { redirect, notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { subscriptionCheckout } from "./checkout";
 import { features, type Account } from "./model";
 import {
   claimAccount,
   checkPrice,
   configured,
   schedule,
-  stripe,
+  billingClient,
   sync,
 } from "./provider";
 
@@ -163,7 +164,7 @@ export async function openBilling(slug: string) {
     process.env.APP_ORIGIN,
   ).href;
   if (a.subscription_id && a.customer_id) {
-    const portal = await stripe<{ url: string }>("billing_portal/sessions", {
+    const portal = await billingClient().billingPortal.sessions.create({
       customer: a.customer_id,
       return_url: back,
     });
@@ -177,55 +178,42 @@ export async function openBilling(slug: string) {
     .single()
     .throwOnError();
   await checkPrice(p);
-  let customer = a.customer_id;
-  if (!customer) {
-    customer = (
-      await stripe<{ id: string }>(
-        "customers",
-        { "metadata[tenant]": id, email: context.user.email! },
-        "customer-" + id,
-      )
-    ).id;
+  const { until } = await claimAccount(id, a.revision);
+  const client = billingClient();
+  try {
+    let customer = a.customer_id;
+    if (!customer) {
+      customer = (
+        await client.customers.create(
+          { metadata: { tenant: id }, email: context.user.email! },
+          { idempotencyKey: "customer-" + id },
+        )
+      ).id;
+      await db
+        .from("billing_accounts")
+        .update({
+          customer_id: customer,
+          actor: context.user.id,
+          reason: "Owner started checkout",
+        })
+        .eq("tenant_id", id)
+        .eq("revision", a.revision)
+        .eq("locked_until", until)
+        .is("customer_id", null)
+        .select()
+        .single()
+        .throwOnError();
+    }
+    const url = await subscriptionCheckout(client, customer, p.price_id!, back);
+    redirect(url);
+  } finally {
     await db
       .from("billing_accounts")
-      .update({
-        customer_id: customer,
-        actor: context.user.id,
-        reason: "Owner started checkout",
-      })
+      .update({ locked_until: null })
       .eq("tenant_id", id)
-      .eq("revision", a.revision)
-      .is("customer_id", null)
-      .select()
-      .single()
+      .eq("locked_until", until)
       .throwOnError();
   }
-  const existing = await stripe<{ data: { status: string }[] }>(
-    "subscriptions?status=all&customer=" + customer,
-  );
-  if (
-    existing.data.some(
-      (s) => !["canceled", "incomplete_expired"].includes(s.status),
-    )
-  )
-    redirect(back);
-  const sessions = await stripe<{ data: { url: string }[] }>(
-    "checkout/sessions?status=open&customer=" + customer,
-  );
-  if (sessions.data.length) redirect(sessions.data[0].url);
-  const session = await stripe<{ url: string }>(
-    "checkout/sessions",
-    {
-      mode: "subscription",
-      customer,
-      "line_items[0][price]": p.price_id!,
-      "line_items[0][quantity]": "1",
-      success_url: back,
-      cancel_url: back,
-    },
-    "checkout-" + id + "-" + p.code + "-" + Math.floor(Date.now() / 86400000),
-  );
-  redirect(session.url);
 }
 
 export async function dismissBillingNotice(slug: string, invoice: string) {

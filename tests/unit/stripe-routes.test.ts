@@ -1,0 +1,239 @@
+import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
+import Stripe from "stripe";
+import { NextRequest } from "next/server";
+import { POST as deposit } from "@/app/api/stripe/webhook/route";
+import { POST as billing } from "@/app/api/stripe/subscription/route";
+import { POST as checkout } from "@/app/api/booking/deposit/route";
+import { AccountBusy, sync } from "@/modules/billing/provider";
+import * as sdk from "@/lib/stripe";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/server", () => ({
+  createSupportClient: () => db,
+  createPublicClient: () => db,
+}));
+vi.mock("@/modules/billing/provider", () => ({
+  AccountBusy: class extends Error {},
+  sync: vi.fn(),
+}));
+
+const secret = "whsec_fixture";
+const appointment = "6528010b-08d3-4fbb-acdc-42da573e81f5";
+const metadata = {
+  appointment_id: appointment,
+  source: "noma_revenue_protection",
+};
+const session = {
+  id: "cs_test_session",
+  mode: "payment",
+  payment_status: "paid",
+  metadata,
+  status: "complete",
+  payment_intent: "pi_fixture",
+  currency: "eur",
+  amount_total: 1000,
+};
+const rpc = vi.fn();
+const rows: Record<string, unknown> = {};
+const db = {
+  rpc,
+  from(table: string) {
+    return {
+      select() {
+        return this;
+      },
+      eq() {
+        return this;
+      },
+      order() {
+        return this;
+      },
+      limit() {
+        return this;
+      },
+      upsert() {
+        return this;
+      },
+      single() {
+        return this;
+      },
+      maybeSingle() {
+        return this;
+      },
+      throwOnError() {
+        return { data: rows[table] };
+      },
+      data: rows[table],
+    };
+  },
+};
+function signed(type: string, object: object, live = false) {
+  const payload = JSON.stringify({
+    id: "evt_fixture",
+    object: "event",
+    type,
+    data: { object },
+    livemode: live,
+  });
+  return new Request("https://example.test/", {
+    method: "POST",
+    body: payload,
+    headers: {
+      "stripe-signature": Stripe.webhooks.generateTestHeaderString({
+        payload,
+        secret,
+      }),
+    },
+  });
+}
+beforeEach(() => {
+  vi.stubEnv("STRIPE_WEBHOOK_SECRET", secret);
+  vi.stubEnv("BILLING_WEBHOOK_SECRET", secret);
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
+  rows.appointment_deposit_payments = {
+    appointment_id: appointment,
+    status: "pending",
+    amount_minor: 1000,
+  };
+  rows.billing_events = { processed_at: null };
+  rows.billing_accounts = { tenant_id: "pilot" };
+  rpc.mockResolvedValue({ error: null });
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
+});
+describe("sandbox webhook delivery", () => {
+  it("rejects live keys and signed live events", async () => {
+    expect(() => sdk.sandboxStripe("sk_live_fixture")).toThrow();
+    expect(
+      (await deposit(signed("checkout.session.completed", session, true)))
+        .status,
+    ).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("waits for payment, credits only the matching deposit and ignores replay", async () => {
+    await deposit(
+      signed("checkout.session.completed", {
+        ...session,
+        payment_status: "unpaid",
+      }),
+    );
+    expect(rpc).not.toHaveBeenCalled();
+    expect(
+      (
+        await deposit(
+          signed("checkout.session.async_payment_succeeded", session),
+        )
+      ).status,
+    ).toBe(204);
+    expect(rpc).toHaveBeenCalledWith("finalize_stripe_deposit", {
+      p_paid: true,
+      p_payment_intent: "pi_fixture",
+      p_session: session.id,
+    });
+    rows.appointment_deposit_payments = { status: "paid" };
+    await deposit(signed("checkout.session.expired", session));
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    { amount_total: 10 },
+    { currency: "usd" },
+    { payment_intent: null },
+    { metadata: { ...metadata, appointment_id: "other" } },
+  ])("fails closed on payment mismatch %j", async (change) => {
+    expect(
+      (
+        await deposit(
+          signed("checkout.session.completed", { ...session, ...change }),
+        )
+      ).status,
+    ).toBe(503);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("asks Stripe to retry delivery before registration", async () => {
+    rows.appointment_deposit_payments = null;
+    expect(
+      (await deposit(signed("checkout.session.completed", session))).status,
+    ).toBe(503);
+  });
+  it("rechecks the event after a competing lease processes it", async () => {
+    vi.mocked(sync).mockImplementationOnce(async () => {
+      rows.billing_events = { processed_at: "done" };
+      throw new AccountBusy();
+    });
+    const req = () =>
+      signed("invoice.paid", { id: "in_fixture", customer: "cus_fixture" });
+    expect((await billing(req())).status).toBe(204);
+    expect((await billing(req())).status).toBe(204);
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+  it("retries a busy account and does not acknowledge failed reconciliation", async () => {
+    vi.mocked(sync)
+      .mockRejectedValueOnce(new AccountBusy())
+      .mockRejectedValueOnce(new Error("network"));
+    expect(
+      (
+        await billing(
+          signed("invoice.paid", { id: "in_fixture", customer: "cus_fixture" }),
+        )
+      ).status,
+    ).toBe(503);
+    expect(sync).toHaveBeenCalledTimes(2);
+  });
+});
+describe("deposit initiation", () => {
+  const client = sdk.sandboxStripe("sk_test_fixture");
+  beforeEach(() => {
+    vi.spyOn(sdk, "sandboxStripe").mockReturnValue(client);
+  });
+  const request = () =>
+    new NextRequest("https://pilot.example/api/booking/deposit", {
+      method: "POST",
+      headers: { host: "pilot.example", origin: "https://pilot.example" },
+      body: JSON.stringify({ token: "a".repeat(64) }),
+    });
+  function details(pending_session: string | null) {
+    return {
+      data: {
+        appointment_id: appointment,
+        customer_email: "test@example.com",
+        business_name: "Pilot",
+        is_demo: false,
+        service_name: "Cut",
+        starts_at: "2099-01-01",
+        appointment_status: "confirmed",
+        deposit_required_minor: 1000,
+        deposit_paid_minor: 0,
+        pending_session,
+      },
+    };
+  }
+  it("keeps an unresolved session pending when Stripe is unavailable", async () => {
+    rpc.mockResolvedValueOnce(details(session.id));
+    const send = vi.spyOn(client.checkout.sessions, "create");
+    const transport = vi
+      .spyOn(client.checkout.sessions, "retrieve")
+      .mockRejectedValue(new Error("timeout"));
+    expect((await checkout(request())).status).toBe(503);
+    expect(transport).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+  it("uses the same attempt key across concurrent initiations", async () => {
+    rpc.mockImplementation(async (name) =>
+      name === "booking_deposit_details" ? details(null) : { error: null },
+    );
+    rows.appointment_deposit_payments = null;
+    const create = vi
+      .spyOn(client.checkout.sessions, "create")
+      .mockRejectedValue(new Error("timeout"));
+    await Promise.all([checkout(request()), checkout(request())]);
+    expect(create).toHaveBeenCalledTimes(2);
+    for (const call of create.mock.calls)
+      expect(call[1]).toEqual({
+        idempotencyKey: "deposit-" + appointment + "-initial",
+      });
+  });
+});
