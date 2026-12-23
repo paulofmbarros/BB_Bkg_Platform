@@ -13,7 +13,7 @@ test.afterEach(async () => {
   cleanFactor = undefined;
   await cleanup?.();
 });
-async function login(page: Page, platform = true) {
+async function login(page: Page, platform = true, restartSetup = false) {
   await page.goto("/login");
   await page
     .getByLabel("Email address")
@@ -30,6 +30,13 @@ async function login(page: Page, platform = true) {
     await expect(page).toHaveURL("/mfa");
     await page.getByRole("button", { name: "Set up authenticator" }).click();
     const setup = page.locator("code[data-factor]");
+    if (restartSetup) {
+      const firstId = await setup.getAttribute("data-factor");
+      await page.reload();
+      await page.getByRole("button", { name: "Set up authenticator" }).click();
+      await expect(setup).toHaveAttribute("data-factor", /.+/);
+      expect(await setup.getAttribute("data-factor")).not.toBe(firstId);
+    }
     const factorId = (await setup.getAttribute("data-factor"))!;
     const secret = (await setup.textContent())!;
     cleanFactor = async () => {
@@ -224,7 +231,7 @@ test("operator creates, finds and manages a barbershop on desktop and mobile", a
 test("verified clients link to their customer booking page", async ({
   page,
 }) => {
-  await login(page);
+  await login(page, true, true);
   await page.goto("/admin/clients/11111111-1111-4111-8111-111111111111");
   const link = page.getByRole("link", { name: "Open customer booking page" });
   await expect(link).toBeVisible();

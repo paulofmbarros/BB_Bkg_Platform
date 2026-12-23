@@ -14,12 +14,42 @@ export async function verifyFactor(
     return { error: "Cannot load authentication methods. Reload and retry." };
   const verified = data.totp[0];
   if (!verified && form.get("setup") === "yes") {
+    // Previous versions left an unnamed factor when setup was interrupted.
+    // Only restart pending app enrollments from this session user's factor list.
+    const friendlyName = "Barbershop OS";
+    for (const factor of data.all) {
+      if (
+        factor.factor_type !== "totp" ||
+        factor.status !== "unverified" ||
+        (factor.friendly_name && factor.friendly_name !== friendlyName)
+      )
+        continue;
+      const { error: removalError } = await db.auth.mfa.unenroll({
+        factorId: factor.id,
+      });
+      if (removalError && removalError.code !== "mfa_factor_not_found") {
+        return {
+          error: "Could not restart setup. Sign out and sign in again.",
+        };
+      }
+    }
     const enrollment = await db.auth.mfa.enroll({
+      friendlyName,
       factorType: "totp",
       issuer: "Barbershop OS",
     });
-    if (enrollment.error)
+    if (enrollment.error) {
+      if (enrollment.error.code === "mfa_factor_name_conflict")
+        return {
+          error:
+            "Setup is already in progress. Reload this page and use only one tab.",
+        };
+      if (enrollment.error.status === 429)
+        return {
+          error: "Too many attempts. Wait a few minutes before trying again.",
+        };
       return { error: "Cannot set up your authenticator. Contact support." };
+    }
     const { id, totp } = enrollment.data;
     // The SDK returns raw SVG in a data URI. Encode it so SVG colors and
     // other reserved characters survive the browser's URL parser.
