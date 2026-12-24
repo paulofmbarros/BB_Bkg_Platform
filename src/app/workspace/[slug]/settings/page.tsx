@@ -1,3 +1,4 @@
+import { ConnectPanel } from "@/components/connect-panel";
 import { SubscriptionPanel } from "@/components/subscription-panel";
 import { WorkspaceLink as Link } from "@/components/workspace-link";
 import Image from "next/image";
@@ -12,7 +13,9 @@ import { initials, contrastText } from "@/lib/format";
 import { localeOrEnglish, translator } from "@/i18n/locales";
 export default async function Settings({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{ connect?: string }>;
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
@@ -45,6 +48,17 @@ export default async function Settings({
       {!b.supportMode && b.role === "owner" && (
         <SubscriptionPanel target={{ slug }} pt={locale === "pt"} />
       )}
+      {!b.supportMode &&
+        b.role === "owner" &&
+        !b.tenant.is_demo &&
+        b.tenant.active &&
+        b.tenant.currency.toLowerCase() === "eur" && (
+          <ConnectPanel
+            slug={slug}
+            pt={locale === "pt"}
+            message={(await searchParams)?.connect}
+          />
+        )}
       <div className="settings-grid">
         <div>
           <section className="panel">

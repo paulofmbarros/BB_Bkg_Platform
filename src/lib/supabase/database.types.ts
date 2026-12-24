@@ -406,6 +406,18 @@ export type Database = {
           },
         ]
       }
+      connect_accounts: {
+        Row: { tenant_id: string; account_id: string; pilot_payment: string | null; pilot_payout: string | null }
+        Insert: { tenant_id: string; account_id: string; pilot_payment?: string | null; pilot_payout?: string | null }
+        Update: { pilot_payment?: string | null; pilot_payout?: string | null }
+        Relationships: [{
+          foreignKeyName: "connect_accounts_tenant_id_fkey"
+          columns: ["tenant_id"]
+          isOneToOne: true
+          referencedRelation: "tenants"
+          referencedColumns: ["id"]
+        }]
+      }
       billing_accounts: {
         Row: {
           actor: string | null
