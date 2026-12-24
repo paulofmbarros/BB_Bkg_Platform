@@ -69,13 +69,11 @@ function fixture() {
   const stripe = {
     accounts: { retrieve: async () => account },
     paymentIntents: {
-      create: vi
-        .fn()
-        .mockResolvedValue({
-          id: "pi_test",
-          amount_received: 1000,
-          status: "succeeded",
-        }),
+      create: vi.fn().mockResolvedValue({
+        id: "pi_test",
+        amount_received: 1000,
+        status: "succeeded",
+      }),
       retrieve: vi.fn().mockResolvedValue({ status: "succeeded" }),
     },
     balance: {
