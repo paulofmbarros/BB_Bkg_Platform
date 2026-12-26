@@ -1,3 +1,4 @@
+import { allowed } from "@/modules/connect/controls";
 import { redirect } from "next/navigation";
 import {
   enabled,
@@ -13,6 +14,7 @@ async function start(slug: string, step: "connect" | "charge" | "payout") {
   const ctx = await owner(slug);
   let target = ctx.url;
   try {
+    if (!(await allowed(ctx.id, "onboarding"))) throw Error("Paused");
     if (step === "connect") target = await onboard(ctx);
     else await exercise(ctx, step);
   } catch (e) {
@@ -41,7 +43,11 @@ export async function ConnectPanel({
   const label = (ok?: boolean) =>
     ok ? t("Enabled", "Ativo") : t("Pending", "Pendente");
   const result = await owner(slug)
-    .then(async (ctx) => ({ test: ctx.id === pilot, state: await status(ctx) }))
+    .then(async (ctx) => ({
+      active: await allowed(ctx.id, "onboarding"),
+      test: ctx.id === pilot,
+      state: await status(ctx),
+    }))
     .catch(() => null);
   const state = result?.state;
   const ready = state?.charges && state.payouts;
@@ -81,7 +87,10 @@ export async function ConnectPanel({
           {t("Payouts", "Transferências bancárias")} · {label(state.payouts)}
         </p>
       )}
-      {result &&
+      {result && !result.active && (
+        <p>{t("Onboarding is paused.", "A configuração está em pausa.")}</p>
+      )}
+      {result?.active &&
         !ready &&
         button(
           "connect",
@@ -100,7 +109,8 @@ export async function ConnectPanel({
         </p>
       )}
       {ready &&
-        result?.test &&
+        result?.active &&
+        result.test &&
         !state.payout &&
         (!state.payment
           ? button(

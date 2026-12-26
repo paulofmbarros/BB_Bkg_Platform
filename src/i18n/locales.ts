@@ -475,6 +475,17 @@ const portuguese: Record<string, string> = {
   "No deposits": "Sem depósitos",
   "Elevated risk only": "Apenas risco elevado",
   "Every appointment": "Todas as marcações",
+  "100% requires full payment": "100% exige o pagamento integral",
+  "Issue refund": "Emitir reembolso",
+  "Refund amount": "Valor a reembolsar",
+  "Online refunds are paused.": "Os reembolsos online estão em pausa.",
+  "Check the amount and refresh the balance.":
+    "Verifique o valor e atualize o saldo.",
+  "Review this payment in Stripe before refunding.":
+    "Verifique o pagamento na Stripe antes de reembolsar.",
+  "Online payment is paused for this shop.":
+    "O pagamento online está em pausa nesta barbearia.",
+  "Payment refunded.": "Pagamento reembolsado.",
   "Deposit percentage": "Percentagem do depósito",
   "Refund deadline (hours before)": "Prazo de reembolso (horas antes)",
   "Reminder lead time (hours)": "Antecedência do lembrete (horas)",
@@ -510,6 +521,8 @@ const portuguese: Record<string, string> = {
     "Enviei o lembrete da marcação através de um canal aprovado.",
   "Record reminder": "Registar lembrete",
   "Reminder recorded.": "Lembrete registado.",
+  "Refund full payment": "Reembolsar pagamento integral",
+  "Full payment": "Pagamento integral",
   "Refund deposit": "Reembolsar depósito",
   "Deposit refunded.": "Depósito reembolsado.",
   "Refund due": "Reembolso pendente",

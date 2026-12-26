@@ -1,3 +1,4 @@
+import { PaymentOperations } from "@/components/payment-operations";
 import { EmptyState } from "@/components/feedback";
 import {
   BellRing,
@@ -169,8 +170,10 @@ export default async function RevenueProtection({
                   </p>
                   <div className="protection-states">
                     <span>
-                      {t("Deposit")}:{" "}
-                      {t(appointment.deposit_state.replaceAll("_", " "))}
+                      {appointment.deposit_percent === 100
+                        ? t("Full payment")
+                        : t("Deposit")}
+                      : {t(appointment.deposit_state.replaceAll("_", " "))}
                     </span>
                     <span>
                       {t("Reminder")}: {t(appointment.reminder_state)}
@@ -185,7 +188,9 @@ export default async function RevenueProtection({
                           <strong>
                             {money(appointment.deposit_required_minor, locale)}
                           </strong>{" "}
-                          {t("deposit due")}
+                          {appointment.deposit_percent === 100
+                            ? t("Full payment")
+                            : t("deposit due")}
                         </p>
                         <RecordDepositButton
                           slug={slug}
@@ -207,6 +212,18 @@ export default async function RevenueProtection({
                         </p>
                         <RefundDepositButton
                           slug={slug}
+                          full={appointment.deposit_percent === 100}
+                          key={
+                            appointment.payment.id +
+                            "-" +
+                            appointment.payment.refunded_minor
+                          }
+                          balance={
+                            appointment.payment.provider === "stripe"
+                              ? appointment.payment.amount_minor -
+                                appointment.payment.refunded_minor
+                              : undefined
+                          }
                           payment={appointment.payment.id}
                         />
                       </>
@@ -247,6 +264,7 @@ export default async function RevenueProtection({
           ))}
         </section>
       )}
+      <PaymentOperations slug={slug} pt={locale === "pt"} />
     </>
   );
 }

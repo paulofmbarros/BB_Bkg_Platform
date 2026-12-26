@@ -89,6 +89,8 @@ function BookingReceipt({ token, demo }: { token: string; demo: boolean }) {
       setBusy(false);
     }
   }
+  const full =
+    receipt && receipt.price_minor === receipt.deposit_required_minor;
   async function payDeposit() {
     if (!receipt || paying) return;
     setPaying(true);
@@ -155,7 +157,13 @@ function BookingReceipt({ token, demo }: { token: string; demo: boolean }) {
               aria-label={t("Deposit status")}
             >
               <div>
-                <span className="eyebrow">{t("BOOKING DEPOSIT")}</span>
+                <span className="eyebrow">
+                  {full
+                    ? locale === "pt"
+                      ? "PAGAMENTO INTEGRAL"
+                      : "FULL PAYMENT"
+                    : t("BOOKING DEPOSIT")}
+                </span>
                 <h3>
                   {money(receipt.deposit_required_minor, locale)} ·{" "}
                   {t(receipt.deposit_status.replaceAll("_", " "))}
@@ -166,24 +174,46 @@ function BookingReceipt({ token, demo }: { token: string; demo: boolean }) {
                     : `Refundable until ${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Lisbon" }).format(new Date(receipt.cancellation_deadline))}.`}
                 </p>
               </div>
-              {receipt.deposit_status === "pending" && (
-                <button
-                  className="button shop-button"
-                  disabled={paying || demo}
-                  onClick={() => void payDeposit()}
-                >
-                  {t(
-                    demo
-                      ? "Demo payment disabled"
-                      : paying
-                        ? "Opening payment…"
-                        : "Pay deposit",
-                  )}
-                </button>
-              )}
+              {receipt.deposit_refunded_minor > 0 &&
+                receipt.deposit_refunded_minor < receipt.deposit_paid_minor && (
+                  <p>
+                    {locale === "pt" ? "Reembolso parcial" : "Partial refund"} ·{" "}
+                    {money(receipt.deposit_refunded_minor, locale)} ·{" "}
+                    {locale === "pt" ? "Saldo" : "Balance"}{" "}
+                    {money(
+                      receipt.deposit_paid_minor -
+                        receipt.deposit_refunded_minor,
+                      locale,
+                    )}
+                  </p>
+                )}
+              {receipt.status === "confirmed" &&
+                receipt.deposit_status === "pending" && (
+                  <button
+                    className="button shop-button"
+                    disabled={paying || demo}
+                    onClick={() => void payDeposit()}
+                  >
+                    {t(
+                      demo
+                        ? "Demo payment disabled"
+                        : paying
+                          ? "Opening payment…"
+                          : full
+                            ? locale === "pt"
+                              ? "Pagar na totalidade"
+                              : "Pay in full"
+                            : "Pay deposit",
+                    )}
+                  </button>
+                )}
               {receipt.deposit_status === "refund_due" && (
                 <p className="notice success">
-                  {t("Your deposit refund is due.")}
+                  {full
+                    ? locale === "pt"
+                      ? "Reembolso pendente."
+                      : "Your payment refund is due."
+                    : t("Your deposit refund is due.")}
                 </p>
               )}
             </section>

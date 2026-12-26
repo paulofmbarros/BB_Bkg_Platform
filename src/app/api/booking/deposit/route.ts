@@ -1,4 +1,5 @@
-import { sandboxStripe } from "@/lib/stripe";
+import { allowed } from "@/modules/connect/controls";
+import { merchant } from "@/modules/connect/merchant";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { createPublicClient, createSupportClient } from "@/lib/supabase/server";
@@ -7,6 +8,8 @@ import { normalizeHost } from "@/modules/tenancy/host";
 const input = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) });
 const detailsSchema = z.object({
   appointment_id: z.uuid(),
+  tenant_id: z.uuid(),
+  price_minor: z.number().int().nonnegative(),
   customer_email: z.email(),
   business_name: z.string(),
   is_demo: z.boolean(),
@@ -76,7 +79,16 @@ export async function POST(request: NextRequest) {
     return reply({ error: "Online deposit payments are not configured." }, 503);
 
   try {
-    const stripe = sandboxStripe(secret);
+    const full =
+      details.data.deposit_required_minor === details.data.price_minor;
+    if (
+      !(await allowed(
+        details.data.tenant_id,
+        full ? "prepayments" : "deposits",
+      ))
+    )
+      return reply({ error: "Online payment is paused for this shop." }, 503);
+    const { stripe, stripeAccount } = await merchant(details.data.tenant_id);
     const support = createSupportClient();
     const appointment = details.data.appointment_id;
     const source = "noma_revenue_protection";
@@ -90,12 +102,17 @@ export async function POST(request: NextRequest) {
         409,
       );
     if (pending) {
-      const session = await stripe.checkout.sessions.retrieve(pending);
+      const session = await stripe.checkout.sessions.retrieve(
+        pending,
+        {},
+        { stripeAccount },
+      );
       if (
         session.livemode ||
         session.mode !== "payment" ||
         session.metadata?.source !== source ||
-        session.metadata.appointment_id !== appointment
+        session.metadata.appointment_id !== appointment ||
+        session.metadata.tenant_id !== details.data.tenant_id
       )
         return conflict();
       if (
@@ -127,10 +144,17 @@ export async function POST(request: NextRequest) {
     if (previous?.status === "pending" || previous?.status === "paid")
       return conflict();
     const returnUrl = `${origin.origin}/manage#${parsed.data.token}`;
-    const metadata = { appointment_id: appointment, source };
+    const metadata = {
+      appointment_id: appointment,
+      source,
+      tenant_id: details.data.tenant_id,
+      kind: full ? "full" : "deposit",
+    };
     const checkout = await stripe.checkout.sessions.create(
       {
         mode: "payment",
+        ...{ payment_method_types: ["card"] }, // Pinned 2024 Checkout API.
+
         success_url: returnUrl,
         cancel_url: returnUrl,
         customer_email: details.data.customer_email,
@@ -140,18 +164,25 @@ export async function POST(request: NextRequest) {
             price_data: {
               currency: "eur",
               unit_amount: remaining,
-              product_data: { name: `Deposit · ${details.data.service_name}` },
+              product_data: {
+                name: `${full ? "Full payment" : "Deposit"} · ${details.data.service_name}`,
+              },
             },
           },
         ],
         metadata,
         payment_intent_data: { metadata },
       },
-      { idempotencyKey: `deposit-${appointment}-${previous?.id ?? "initial"}` },
+      {
+        stripeAccount,
+        idempotencyKey: `deposit-${appointment}-${previous?.id ?? "initial"}`,
+      },
     );
     if (checkout.livemode || checkout.status !== "open" || !checkout.url)
       return conflict();
-    const registration = await db.rpc("register_stripe_deposit_checkout", {
+    const registration = await support.rpc("register_stripe_deposit_checkout", {
+      p_account: stripeAccount,
+      p_amount: remaining,
       p_host: host,
       p_token: parsed.data.token,
       p_session: checkout.id,
