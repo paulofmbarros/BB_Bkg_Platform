@@ -118,11 +118,17 @@ export async function PaymentOperations({
           )}
           {["pending", "paid"].includes(p.status) && (
             <form action={review.bind(null, slug, p.id)}>
-              <button className="button secondary" name="action" value="check">
+              <button
+                type="submit"
+                className="button secondary"
+                name="action"
+                value="check"
+              >
                 {t("Reconcile", "Reconciliar")}
               </button>
               {p.status === "pending" && (
                 <button
+                  type="submit"
                   className="button secondary"
                   name="action"
                   value="expire"
