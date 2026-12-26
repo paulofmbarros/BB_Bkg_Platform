@@ -104,3 +104,70 @@ describe("SonarQube Cloud pipeline", () => {
     );
   });
 });
+
+describe("Security pipeline (Gitleaks and OWASP ZAP)", () => {
+  it("pins actions, permissions, triggers, and Gitleaks binary verification in security.yml", () => {
+    const security = readRepoFile(".github/workflows/security.yml");
+    assertAllActionsPinnedToFullSha(security);
+
+    expect(security).toMatch(/permissions:\s*\n\s*contents:\s*read/);
+    expect(security).toContain("pull_request:");
+    expect(security).toContain("branches: [main, production]");
+    expect(security).toContain("push:");
+    expect(security).toContain("branches: [main]");
+    expect(security).toContain('cron: "17 4 * * *"');
+    expect(security).toContain("workflow_dispatch:");
+
+    const checkoutCount = (security.match(/actions\/checkout@/g) ?? []).length;
+    const persistFalseCount = (
+      security.match(/persist-credentials:\s*false/g) ?? []
+    ).length;
+    expect(checkoutCount).toBeGreaterThanOrEqual(2);
+    expect(persistFalseCount).toBe(checkoutCount);
+
+    expect(security).toContain("name: Secret scan (Gitleaks)");
+    expect(security).toContain("fetch-depth: 0");
+    expect(security).toContain("8.30.1");
+    expect(security).toContain(
+      "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+    );
+    expect(security).toContain("--redact");
+    expect(security).toContain("--exit-code 1");
+    expect(security).toContain("git merge-base");
+  });
+
+  it("runs OWASP ZAP baseline only off-PR against disposable local stack with cleanup and reports", () => {
+    const security = readRepoFile(".github/workflows/security.yml");
+
+    expect(security).toContain("name: DAST baseline (OWASP ZAP)");
+    expect(security).toContain("if: github.event_name != 'pull_request'");
+    expect(security).toContain("http://127.0.0.1:3000/api/health");
+    expect(security).toContain("cp .zap/rules.tsv zap-reports/rules.tsv");
+    expect(security).toContain("ghcr.io/zaproxy/zaproxy:stable");
+    expect(security).toContain("--network host");
+    expect(security).toContain("zap-baseline.py");
+    expect(security).toContain("-c rules.tsv");
+    expect(security).toContain(" -I ");
+    expect(security).not.toMatch(/docker run[^\n]*\s-t\s/);
+    expect(security).toContain("GITHUB_STEP_SUMMARY");
+    expect(security).toContain("retention-days: 14");
+    expect(security).toContain("npx supabase stop --no-backup");
+  });
+
+  it("extends default rules in .gitleaks.toml", () => {
+    const gitleaksConfig = readRepoFile(".gitleaks.toml");
+    expect(gitleaksConfig).toContain("[extend]");
+    expect(gitleaksConfig).toContain("useDefault = true");
+  });
+
+  it("defines valid tab-separated rules in .zap/rules.tsv", () => {
+    const rules = readRepoFile(".zap/rules.tsv");
+    const entries = rules
+      .split(/\r?\n/)
+      .filter((line) => line.trim() && !line.trim().startsWith("#"));
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(entry).toMatch(/^\d+\t(WARN|IGNORE|FAIL)\t.+$/);
+    }
+  });
+});

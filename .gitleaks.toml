@@ -1,0 +1,14 @@
+title = "Barbershop OS Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore generated lockfiles, build artifacts, and test reports"
+paths = [
+  '''^package-lock\.json$''',
+  '''^coverage/''',
+  '''^playwright-report/''',
+  '''^test-results/''',
+  '''^zap-reports/''',
+]

@@ -1,0 +1,119 @@
+name: Security
+on:
+  pull_request:
+    branches: [main, production]
+  push:
+    branches: [main]
+  schedule:
+    # Daily baseline security scan at 04:17 UTC, away from top-of-hour traffic.
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  gitleaks:
+    name: Secret scan (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Gitleaks CLI
+        run: |
+          VERSION="8.30.1"
+          EXPECTED_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          TARBALL="$RUNNER_TEMP/gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o "$TARBALL"
+          echo "${EXPECTED_SHA256}  ${TARBALL}" | sha256sum -c -
+          tar -xzf "$TARBALL" -C "$RUNNER_TEMP" gitleaks
+          chmod +x "$RUNNER_TEMP/gitleaks"
+      - name: Scan commits for secrets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if test "$EVENT_NAME" = "pull_request"; then
+            BASE_SHA="$(git merge-base "$PR_BASE_SHA" "$PR_HEAD_SHA")"
+            "$RUNNER_TEMP/gitleaks" git --config=.gitleaks.toml --log-opts="${BASE_SHA}..${PR_HEAD_SHA}" --redact --verbose --exit-code 1
+          else
+            "$RUNNER_TEMP/gitleaks" git --config=.gitleaks.toml --redact --verbose --exit-code 1
+          fi
+  zap_baseline:
+    name: DAST baseline (OWASP ZAP)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_DEPLOYMENT_ID: build-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start disposable local database
+        run: npm run db:start
+      - name: Configure and seed local fixtures
+        run: |
+          node scripts/configure-local.mjs
+          npm run demo:users
+          npm run demo:bookings
+          npm run demo:history
+          npm run demo:segments
+      - name: Build application
+        run: npm run build
+      - name: Start local production server
+        run: |
+          npm run start > /tmp/zap-app.log 2>&1 &
+          echo $! > /tmp/zap-app.pid
+          for attempt in $(seq 1 60); do
+            if test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/health)" = 200; then exit 0; fi
+            sleep 1
+          done
+          tail -50 /tmp/zap-app.log >&2 || true
+          exit 1
+      - name: Run OWASP ZAP baseline scan
+        run: |
+          mkdir -p zap-reports
+          cp .zap/rules.tsv zap-reports/rules.tsv
+          chmod 777 zap-reports
+          docker run --rm --network host \
+            -v "$PWD/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+            -t http://127.0.0.1:3000 \
+            -c rules.tsv \
+            -I \
+            -r zap-report.html \
+            -w zap-report.md \
+            -J zap-report.json
+      - name: Publish ZAP summary
+        if: always()
+        run: |
+          if test -f zap-reports/zap-report.md; then
+            cat zap-reports/zap-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload ZAP baseline reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: zap-baseline-${{ github.run_id }}
+          path: zap-reports/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Stop local server and disposable database
+        if: always()
+        run: |
+          if test -f /tmp/zap-app.pid; then
+            kill "$(cat /tmp/zap-app.pid)" 2>/dev/null || true
+          fi
+          npx supabase stop --no-backup || true
