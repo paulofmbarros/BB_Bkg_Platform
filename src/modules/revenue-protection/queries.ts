@@ -34,6 +34,7 @@ export async function getRevenueProtection(slug: string) {
     throw new Error("Could not load revenue protection.");
   const paymentsByAppointment = new Map(
     (payments.data ?? [])
+      .filter((row) => row.status === "paid")
       .map((row) => depositPaymentSchema.parse(row))
       .map((payment) => [payment.appointment_id, payment] as const),
   );

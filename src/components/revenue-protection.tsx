@@ -65,7 +65,8 @@ export function ProtectionPolicyForm({
           </select>
         </label>
         <label className="field">
-          {t("Deposit percentage")}
+          {t("Deposit percentage")}{" "}
+          <small>{t("100% requires full payment")}</small>
           <input
             name="deposit_percent"
             type="number"
@@ -160,7 +161,9 @@ export function RecordReminderButton({
 export function RefundDepositButton({
   slug,
   payment,
+  full = false,
 }: {
+  full?: boolean;
   slug: string;
   payment: string;
 }) {
@@ -173,7 +176,7 @@ export function RefundDepositButton({
     <form action={action} className="protection-action-form">
       <FormNotice state={state} />
       <SubmitButton className="button secondary danger-text">
-        {t("Refund deposit")}
+        {full ? t("Refund full payment") : t("Refund deposit")}
       </SubmitButton>
     </form>
   );

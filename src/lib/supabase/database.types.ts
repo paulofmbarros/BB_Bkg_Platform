@@ -54,6 +54,7 @@ export type Database = {
           id: string
           paid_at: string | null
           provider: string
+          stripe_account: string | null
           provider_payment_intent: string | null
           provider_reference: string
           refund_reference: string | null
@@ -70,6 +71,7 @@ export type Database = {
           id?: string
           paid_at?: string | null
           provider: string
+          stripe_account?: string | null
           provider_payment_intent?: string | null
           provider_reference: string
           refund_reference?: string | null
@@ -86,6 +88,7 @@ export type Database = {
           id?: string
           paid_at?: string | null
           provider?: string
+          stripe_account?: string | null
           provider_payment_intent?: string | null
           provider_reference?: string
           refund_reference?: string | null
@@ -2192,7 +2195,7 @@ export type Database = {
         Returns: string
       }
       register_stripe_deposit_checkout: {
-        Args: { p_host: string; p_session: string; p_token: string }
+        Args: { p_host: string; p_session: string; p_token: string; p_account: string; p_amount: number }
         Returns: string
       }
       revenue_protection_summary: { Args: { p_tenant: string }; Returns: Json }

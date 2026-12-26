@@ -1,4 +1,5 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
+import { createHmac } from "node:crypto";
 import Stripe from "stripe";
 import { NextRequest } from "next/server";
 import { POST as deposit } from "@/app/api/stripe/webhook/route";
@@ -67,26 +68,37 @@ const db = {
     };
   },
 };
-function signed(type: string, object: object, live = false) {
+function signed(type: string, object: object, live = false, account?: string) {
   const payload = JSON.stringify({
     id: "evt_fixture",
     object: "event",
     type,
     data: { object },
     livemode: live,
+    account,
   });
   return new Request("https://example.test/", {
     method: "POST",
     body: payload,
     headers: {
+      ...(account ? { "x-connect-relay": "1" } : {}),
       "stripe-signature": Stripe.webhooks.generateTestHeaderString({
         payload,
-        secret,
+        secret: account
+          ? createHmac("sha256", secret)
+              .update("connect-staging-v1")
+              .digest("hex")
+          : secret,
       }),
     },
   });
 }
 beforeEach(() => {
+  vi.stubEnv("APP_ORIGIN", "https://barbershop-os-staging.vercel.app");
+  vi.stubEnv(
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "https://atliuoyvxnpetqhwfakm.supabase.co",
+  );
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", secret);
   vi.stubEnv("BILLING_WEBHOOK_SECRET", secret);
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
@@ -105,6 +117,28 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 describe("sandbox webhook delivery", () => {
+  it("credits only the correct signed connected account", async () => {
+    rows.appointment_deposit_payments = {
+      appointment_id: appointment,
+      tenant_id: appointment,
+      stripe_account: "acct_shop",
+      amount_minor: 1000,
+      status: "pending",
+    };
+    const payload = {
+      ...session,
+      metadata: { ...metadata, tenant_id: appointment },
+    };
+    for (const account of [undefined, "acct_other"])
+      await deposit(
+        signed("checkout.session.completed", payload, false, account),
+      );
+    expect(rpc).not.toHaveBeenCalled();
+    await deposit(
+      signed("checkout.session.completed", payload, false, "acct_shop"),
+    );
+    expect(rpc).toHaveBeenCalledOnce();
+  });
   it("rejects live keys and signed live events", async () => {
     expect(() => sdk.sandboxStripe("sk_live_fixture")).toThrow();
     expect(
@@ -186,6 +220,15 @@ describe("sandbox webhook delivery", () => {
 describe("deposit initiation", () => {
   const client = sdk.sandboxStripe("sk_test_fixture");
   beforeEach(() => {
+    rows.connect_accounts = { account_id: "acct_shop" };
+    vi.spyOn(client.accounts, "retrieve").mockResolvedValue({
+      id: "acct_shop",
+      metadata: { tenant_id: appointment },
+      country: "PT",
+      charges_enabled: true,
+      payouts_enabled: true,
+      capabilities: { card_payments: "active" },
+    } as unknown as Stripe.Response<Stripe.Account>);
     vi.spyOn(sdk, "sandboxStripe").mockReturnValue(client);
   });
   const request = () =>
@@ -198,6 +241,8 @@ describe("deposit initiation", () => {
     return {
       data: {
         appointment_id: appointment,
+        tenant_id: appointment,
+        price_minor: 2000,
         customer_email: "test@example.com",
         business_name: "Pilot",
         is_demo: false,
@@ -221,6 +266,49 @@ describe("deposit initiation", () => {
     expect(send).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledOnce();
   });
+  it("does not fall back to platform Checkout for an unmapped shop", async () => {
+    rows.connect_accounts = null;
+    rpc.mockResolvedValueOnce(details(null));
+    const create = vi.spyOn(client.checkout.sessions, "create");
+    expect((await checkout(request())).status).toBe(503);
+    expect(create).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["full", 2000],
+    ["deposit", 1000],
+  ] as const)(
+    "registers the %s amount on the server-selected merchant",
+    async (kind, amount) => {
+      rows.appointment_deposit_payments = null;
+      const fixture = details(null);
+      fixture.data.deposit_required_minor = amount;
+      rpc.mockResolvedValueOnce(fixture);
+      const create = vi
+        .spyOn(client.checkout.sessions, "create")
+        .mockResolvedValue({
+          status: "open",
+          id: "cs_test_fixture",
+          url: "https://checkout.stripe.com/example",
+          livemode: false,
+        } as Stripe.Response<Stripe.Checkout.Session>);
+      expect((await checkout(request())).status).toBe(200);
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({ kind }),
+          line_items: [
+            expect.objectContaining({
+              price_data: expect.objectContaining({ unit_amount: amount }),
+            }),
+          ],
+        }),
+        expect.objectContaining({ stripeAccount: "acct_shop" }),
+      );
+      expect(rpc).toHaveBeenCalledWith(
+        "register_stripe_deposit_checkout",
+        expect.objectContaining({ p_account: "acct_shop", p_amount: amount }),
+      );
+    },
+  );
   it("uses the same attempt key across concurrent initiations", async () => {
     rpc.mockImplementation(async (name) =>
       name === "booking_deposit_details" ? details(null) : { error: null },
@@ -233,6 +321,7 @@ describe("deposit initiation", () => {
     expect(create).toHaveBeenCalledTimes(2);
     for (const call of create.mock.calls)
       expect(call[1]).toEqual({
+        stripeAccount: "acct_shop",
         idempotencyKey: "deposit-" + appointment + "-initial",
       });
   });
