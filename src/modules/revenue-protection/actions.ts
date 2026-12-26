@@ -1,5 +1,6 @@
 "use server";
-import { sandboxStripe } from "@/lib/stripe";
+import { merchant } from "@/modules/connect/merchant";
+import { createSupportClient } from "@/lib/supabase/server";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -111,29 +112,57 @@ export async function refundDeposit(
   if (!parsed.success) return { ok: false, message: "Invalid payment." };
   const payment = await db
     .from("appointment_deposit_payments")
-    .select("id,provider,provider_payment_intent,status")
+    .select(
+      "id,provider,provider_payment_intent,status,stripe_account,amount_minor,refunded_minor",
+    )
     .eq("tenant_id", tenant.id)
     .eq("id", parsed.data)
     .single();
   if (payment.error || payment.data.status !== "paid")
     return { ok: false, message: "This deposit cannot be refunded." };
 
-  let refundReference: string | null = null;
   if (payment.data.provider === "stripe") {
     const secret = process.env.STRIPE_SECRET_KEY;
-    if (!secret || !payment.data.provider_payment_intent)
+    if (
+      !secret ||
+      !payment.data.stripe_account ||
+      !payment.data.provider_payment_intent
+    )
       return { ok: false, message: "Stripe refunds are not configured." };
     try {
-      const refund = await sandboxStripe(secret).refunds.create(
-        { payment_intent: payment.data.provider_payment_intent },
-        { idempotencyKey: `noma-refund-${payment.data.id}` },
+      const { stripe, stripeAccount } = await merchant(
+        tenant.id,
+        payment.data.stripe_account,
       );
-      if (refund.status !== "succeeded")
+      const intent = payment.data.provider_payment_intent;
+      const remaining = payment.data.amount_minor - payment.data.refunded_minor;
+      const refund = await stripe.refunds.create(
+        { payment_intent: intent, amount: remaining },
+        {
+          stripeAccount,
+          idempotencyKey: `noma-refund-${payment.data.id}-${remaining}`,
+        },
+      );
+      if (
+        refund.currency !== "eur" ||
+        refund.amount !== remaining ||
+        refund.payment_intent !== intent ||
+        refund.status !== "succeeded"
+      )
         return {
           ok: false,
           message: "Refund not yet confirmed. Check Stripe before retrying.",
         };
-      refundReference = refund.id;
+      const { error } = await createSupportClient().rpc(
+        "finalize_stripe_refund",
+        {
+          p_payment_intent: intent,
+          p_refund: refund.id,
+          p_amount: payment.data.amount_minor,
+        },
+      );
+      refresh(slug);
+      return result(error, "Payment refunded.");
     } catch {
       return { ok: false, message: "Stripe could not confirm this refund." };
     }
@@ -141,7 +170,6 @@ export async function refundDeposit(
   const { error } = await db.rpc("record_deposit_refund", {
     p_tenant: tenant.id,
     p_payment: payment.data.id,
-    p_provider_reference: refundReference ?? undefined,
   });
   refresh(slug);
   return result(error, "Deposit refunded.");

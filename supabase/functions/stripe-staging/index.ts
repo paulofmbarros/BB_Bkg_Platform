@@ -12,7 +12,9 @@ export async function relay(
   if (env("SUPABASE_URL") !== project) return respond(503);
   const path = new URL(request.url).pathname;
   const billing = path === "/stripe-staging/subscription";
-  if (!billing && path !== "/stripe-staging/deposit") return respond(404);
+  const connected = path === "/stripe-staging/connect";
+  if (!connected && !billing && path !== "/stripe-staging/deposit")
+    return respond(404);
   if (request.method !== "POST") return respond(405);
 
   const signature = request.headers.get("stripe-signature");
@@ -26,7 +28,13 @@ export async function relay(
   )
     return respond(400);
 
-  const key = env(billing ? "BILLING_WEBHOOK_SECRET" : "STRIPE_WEBHOOK_SECRET");
+  const key = env(
+    connected
+      ? "CONNECT_WEBHOOK_SECRET"
+      : billing
+        ? "BILLING_WEBHOOK_SECRET"
+        : "STRIPE_WEBHOOK_SECRET",
+  );
   const bypass = env("STAGING_VERCEL_BYPASS");
   if (!key?.startsWith("whsec_") || !bypass) return respond(503);
   const limit = 1024 * 1024;
@@ -71,7 +79,9 @@ export async function relay(
     );
     if (
       event.livemode !== false ||
-      event.account ||
+      (connected
+        ? !/^acct_[a-zA-Z0-9]+$/.test(event.account ?? "")
+        : !!event.account) ||
       event.object !== "event" ||
       typeof event.type !== "string" ||
       !event.data?.object
@@ -97,6 +107,21 @@ export async function relay(
   }
 
   try {
+    // Authenticate the protected hop with a domain-separated key. Stripe's
+    // connected endpoint secret stays in the staging Edge environment.
+    let forwarded = signature;
+    if (connected) {
+      const base = env("STRIPE_WEBHOOK_SECRET");
+      if (!base?.startsWith("whsec_")) return respond(503);
+      const relayKey = createHmac("sha256", base)
+        .update("connect-staging-v1")
+        .digest("hex");
+      const mac = createHmac("sha256", relayKey)
+        .update(timestamp + ".")
+        .update(bytes)
+        .digest("hex");
+      forwarded = "t=" + timestamp + ",v1=" + mac;
+    }
     const result = await send(
       origin + (billing ? "/api/stripe/subscription" : "/api/stripe/webhook"),
       {
@@ -106,7 +131,8 @@ export async function relay(
         signal: AbortSignal.timeout(15000),
         headers: {
           "content-type": "application/json",
-          "stripe-signature": signature,
+          "stripe-signature": forwarded,
+          ...(connected ? { "x-connect-relay": "1" } : {}),
           "x-vercel-protection-bypass": bypass,
         },
       },

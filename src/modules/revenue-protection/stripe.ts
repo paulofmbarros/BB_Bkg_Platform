@@ -30,6 +30,7 @@ export function validStripeSignature(
 export async function sandboxEvent(
   request: Request,
   secret: string | undefined,
+  connected = false,
 ) {
   const payload = await request.text();
   if (
@@ -46,7 +47,9 @@ export async function sandboxEvent(
     if (
       event.object !== "event" ||
       event.livemode !== false ||
-      event.account ||
+      (connected
+        ? !/^acct_[a-zA-Z0-9]+$/.test(event.account ?? "")
+        : !!event.account) ||
       !event.id ||
       typeof event.type !== "string" ||
       !event.data?.object ||

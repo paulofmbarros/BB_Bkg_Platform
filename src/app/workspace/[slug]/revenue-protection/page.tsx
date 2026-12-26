@@ -169,8 +169,10 @@ export default async function RevenueProtection({
                   </p>
                   <div className="protection-states">
                     <span>
-                      {t("Deposit")}:{" "}
-                      {t(appointment.deposit_state.replaceAll("_", " "))}
+                      {appointment.deposit_percent === 100
+                        ? t("Full payment")
+                        : t("Deposit")}
+                      : {t(appointment.deposit_state.replaceAll("_", " "))}
                     </span>
                     <span>
                       {t("Reminder")}: {t(appointment.reminder_state)}
@@ -185,7 +187,9 @@ export default async function RevenueProtection({
                           <strong>
                             {money(appointment.deposit_required_minor, locale)}
                           </strong>{" "}
-                          {t("deposit due")}
+                          {appointment.deposit_percent === 100
+                            ? t("Full payment")
+                            : t("deposit due")}
                         </p>
                         <RecordDepositButton
                           slug={slug}
@@ -207,6 +211,7 @@ export default async function RevenueProtection({
                         </p>
                         <RefundDepositButton
                           slug={slug}
+                          full={appointment.deposit_percent === 100}
                           payment={appointment.payment.id}
                         />
                       </>
