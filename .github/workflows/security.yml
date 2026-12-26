@@ -73,7 +73,7 @@ jobs:
         run: npm run build
       - name: Start local production server
         run: |
-          npm run start > /tmp/zap-app.log 2>&1 &
+          ./node_modules/.bin/next start --hostname 127.0.0.1 > /tmp/zap-app.log 2>&1 &
           echo $! > /tmp/zap-app.pid
           for attempt in $(seq 1 60); do
             if test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/health)" = 200; then exit 0; fi

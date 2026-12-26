@@ -146,6 +146,10 @@ describe("Security pipeline (Gitleaks and OWASP ZAP)", () => {
 
     expect(security).toContain("name: DAST baseline (OWASP ZAP)");
     expect(security).toContain("if: github.event_name != 'pull_request'");
+    expect(security).toContain(
+      "./node_modules/.bin/next start --hostname 127.0.0.1",
+    );
+    expect(security).not.toContain("npm run start");
     expect(security).toContain("http://127.0.0.1:3000/api/health");
     expect(security).toContain("cp .zap/rules.tsv zap-reports/rules.tsv");
     expect(security).toContain("ghcr.io/zaproxy/zaproxy:stable");
@@ -156,7 +160,9 @@ describe("Security pipeline (Gitleaks and OWASP ZAP)", () => {
     expect(security).not.toMatch(/docker run[^\n]*\s-t\s/);
     expect(security).toContain("GITHUB_STEP_SUMMARY");
     expect(security).toContain("retention-days: 14");
-    expect(security).toContain("npx supabase stop --no-backup");
+    expect(security).toMatch(
+      /Stop local server and disposable database[\s\S]*?if:\s*always\(\)[\s\S]*?\/tmp\/zap-app\.pid[\s\S]*?npx supabase stop --no-backup/,
+    );
   });
 
   it("extends default rules in .gitleaks.toml", () => {
