@@ -53,7 +53,9 @@ export async function ConnectPanel({
   const ready = state?.charges && state.payouts;
   const button = (step: "connect" | "charge" | "payout", title: string) => (
     <form action={start.bind(null, slug, step)}>
-      <button className="button primary">{title}</button>
+      <button type="submit" className="button primary">
+        {title}
+      </button>
     </form>
   );
   return (
