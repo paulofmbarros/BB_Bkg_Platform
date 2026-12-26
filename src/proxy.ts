@@ -9,6 +9,18 @@ export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   // Always overwrite this internal header, including on central-host requests.
   requestHeaders.set("x-shop-host", hostname);
+  // Vercel Cron targets the deployment URL, which isn't a shop domain.
+  // The route still independently verifies the bearer token and sandbox.
+  if (
+    origin === "https://barbershop-os-staging.vercel.app" &&
+    hostname === process.env.VERCEL_URL &&
+    request.method === "GET" &&
+    request.nextUrl.pathname === "/api/stripe/reconcile" &&
+    process.env.CRON_SECRET &&
+    request.headers.get("authorization") === `Bearer ${process.env.CRON_SECRET}`
+  ) {
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
   // Host selects a public shop only; private operations still require membership.
   if (
     !isWorkspaceHost(hostname, origin) &&
