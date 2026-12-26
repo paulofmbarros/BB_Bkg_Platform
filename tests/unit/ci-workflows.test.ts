@@ -38,7 +38,7 @@ describe("CI coverage configuration", () => {
     expect(vitestConfig).toContain("src/lib/supabase/database.types.ts");
   });
 
-  it("ignores coverage and zap-reports in .gitignore and .prettierignore", () => {
+  it("ignores coverage and zap-reports in .gitignore, .prettierignore, and eslint.config.mjs", () => {
     for (const ignoreFile of [".gitignore", ".prettierignore"]) {
       const lines = readRepoFile(ignoreFile)
         .split(/\r?\n/)
@@ -46,6 +46,9 @@ describe("CI coverage configuration", () => {
       expect(lines).toContain("coverage/");
       expect(lines).toContain("zap-reports/");
     }
+    const eslintConfig = readRepoFile("eslint.config.mjs");
+    expect(eslintConfig).toContain('"coverage/**"');
+    expect(eslintConfig).toContain('"zap-reports/**"');
   });
 });
 
@@ -61,7 +64,9 @@ describe("SonarQube Cloud pipeline", () => {
     expect(lines).toContain("sonar.projectKey=paulofmbarros_BB_Bkg_Platform");
     expect(lines).toContain("sonar.sources=src");
     expect(lines).toContain("sonar.tests=tests");
-    expect(lines).toContain("sonar.javascript.lcov.reportPaths=coverage/lcov.info");
+    expect(lines).toContain(
+      "sonar.javascript.lcov.reportPaths=coverage/lcov.info",
+    );
     expect(lines).toContain("sonar.qualitygate.wait=true");
     expect(lines).toContain("sonar.qualitygate.timeout=300");
 
