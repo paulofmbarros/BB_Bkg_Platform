@@ -162,8 +162,10 @@ export function RefundDepositButton({
   slug,
   payment,
   full = false,
+  balance,
 }: {
   full?: boolean;
+  balance?: number;
   slug: string;
   payment: string;
 }) {
@@ -175,8 +177,28 @@ export function RefundDepositButton({
   return (
     <form action={action} className="protection-action-form">
       <FormNotice state={state} />
+      {balance !== undefined && (
+        <label className="field">
+          {t("Refund amount")} (€)
+          <input type="hidden" name="balance" value={balance} />
+          <input
+            key={balance}
+            name="refund"
+            type="number"
+            step="0.01"
+            min="0.01"
+            max={(balance / 100).toFixed(2)}
+            required
+            defaultValue={(balance / 100).toFixed(2)}
+          />
+        </label>
+      )}
       <SubmitButton className="button secondary danger-text">
-        {full ? t("Refund full payment") : t("Refund deposit")}
+        {balance !== undefined
+          ? t("Issue refund")
+          : full
+            ? t("Refund full payment")
+            : t("Refund deposit")}
       </SubmitButton>
     </form>
   );

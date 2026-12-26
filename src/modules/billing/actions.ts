@@ -1,4 +1,5 @@
 "use server";
+import { allowed } from "@/modules/connect/controls";
 import { requirePlatformAdmin } from "@/modules/platform/queries";
 import { requireTenant } from "@/modules/tenancy/context";
 import { createSupportClient } from "@/lib/supabase/server";
@@ -78,6 +79,11 @@ export async function saveBilling(
         .throwOnError();
       if (mode !== "keep" && mode !== "cancel" && p.code === "legacy")
         return "Choose a package.";
+      if (
+        ["enroll", "change", "cancel"].includes(mode) &&
+        !(await allowed(id, "billing"))
+      )
+        return "Stripe billing is paused.";
       let lease: string | undefined;
       if (mode === "change" || mode === "cancel") {
         if (a.plan === p.code && mode === "change")
@@ -152,6 +158,7 @@ export async function openBilling(slug: string) {
   if (context.supportMode || context.role !== "owner" || context.tenant.is_demo)
     notFound();
   const id = context.tenant.id;
+  if (!(await allowed(id, "billing"))) notFound();
   const db = createSupportClient();
   const { data: a } = await db
     .from("billing_accounts")

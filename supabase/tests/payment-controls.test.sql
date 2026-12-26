@@ -1,0 +1,11 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(6);
+select is((select count(*)::integer from public.payment_controls),0,'No payment features enabled by migration');
+select ok(not has_table_privilege('authenticated','public.payment_controls','UPDATE'),'No self-enrollment');
+select ok(not has_table_privilege('service_role','public.payment_controls','UPDATE'),'Server cannot authorize itself');
+select ok(not has_table_privilege('anon','public.payment_events','SELECT'),'No guest payment log');
+select ok(not has_table_privilege('authenticated','public.payment_events','INSERT'),'No synthetic events from customers');
+select ok(not has_table_privilege('service_role','public.payment_events','DELETE'),'No event deletion by application');
+select * from finish();
+rollback;
