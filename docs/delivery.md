@@ -1,6 +1,8 @@
 # GitHub delivery workflow
 
-Feature branches open pull requests into `main`. The required **Quality checks** job runs lint, formatting, unit/integration tests, database assertions, a production build and browser tests against a disposable local Supabase stack. Browser tests in CI start the production server after the build, refuse to reuse an existing server, and allow 15 seconds for assertions. This avoids compiling routes during browser assertions. Local browser tests continue to use the development server. Pull requests do not receive hosted credentials or deploy anything.
+Feature branches open pull requests into `main`. The **Checks** workflow runs two sequential required jobs: **Quality checks** (lint, formatting, typecheck, unit/integration tests with V8 LCOV coverage, database assertions, a production build and browser tests against a disposable local Supabase stack) followed by **SonarQube analysis** (which uploads `coverage/lcov.info` to SonarQube Cloud and fails the job whenever the Quality Gate fails). Browser tests in CI start the production server after the build, refuse to reuse an existing server, and allow 15 seconds for assertions. This avoids compiling routes during browser assertions. Local browser tests continue to use the development server. Pull requests do not receive hosted deployment credentials or deploy anything.
+
+The separate **Security** workflow (`.github/workflows/security.yml`) runs **Secret scan (Gitleaks)** on every pull request into `main` or `production` (scanning the PR commit range with `--redact --exit-code 1`), on pushes to `main`, and on a daily schedule. It also runs a non-blocking **DAST baseline (OWASP ZAP)** passive scan on pushes to `main`, daily at `04:17 UTC`, and on manual dispatch against the same disposable local production build (`http://127.0.0.1:3000`). Hosted staging is intentionally not scanned by ZAP because staging sits behind Vercel Deployment Protection, BotID and WAF rate limiting; ZAP findings are published to the workflow summary and uploaded as HTML/JSON/Markdown artifacts for 14 days and tuned via `.zap/rules.tsv`.
 
 A merged PR into `main` triggers the Deploy workflow. It verifies that the triggering commit belongs to a merged PR, repeats validation for the merged code, builds using the staging Vercel settings, applies pending migrations to the staging database, and deploys the built application. A health request verifies database connectivity. Deployments are serialized per environment; active deployment jobs are not cancelled midway through migrations.
 
@@ -24,9 +26,15 @@ The Supabase management credential is used for migrations and deploying/configur
 
 Staging permits deployments only from `main`; production only from `production`. Production uses `paulofmbarros` as its environment approver. GitHub allows this reviewer to approve a deployment they initiated. Production PR approval is separate: GitHub does not allow an author to approve their own PR, so a second collaborator must review a release authored by Paulo.
 
+## Code quality and security secrets
+
+CI-based SonarQube Cloud analysis (`paulofmbarros` / `paulofmbarros_BB_Bkg_Platform`, configured in `sonar-project.properties`) uses a single repository-level Actions secret named `SONAR_TOKEN`. Before enabling CI analysis, turn **off** Automatic Analysis in SonarQube Cloud (_Administration → Analysis Method_) so it does not conflict with the GitHub Actions scanner. The **Deploy** workflow forwards `SONAR_TOKEN` to **Checks** via `secrets: inherit` so merged commits on `main` and `production` also update SonarQube Cloud's branch baselines.
+
+Gitleaks installs a SHA-256-verified open-source CLI release binary (`v8.30.1`) with `.gitleaks.toml` and requires no license key or external secret.
+
 ## Release protections and limits
 
-Branch protections require passing Quality checks, resolved conversations and a PR; force pushes and branch deletion are denied, including for administrators. Production additionally requires one approving PR review and dismisses stale reviews. Main requires checks and a PR, with no mandatory independent review so solo development can proceed.
+Branch protections require passing **Quality checks**, **SonarQube analysis**, and **Secret scan (Gitleaks)**, resolved conversations and a PR; force pushes and branch deletion are denied, including for administrators. **DAST baseline (OWASP ZAP)** is intentionally excluded from branch protections so passive scan warnings do not block routine merges while `.zap/rules.tsv` is tuned. Production additionally requires one approving PR review and dismisses stale reviews. Main requires checks and a PR, with no mandatory independent review so solo development can proceed.
 
 `vercel.json` disables Vercel's automatic Git deployments. GitHub Actions is the deployment authority. Its `--prod` flag selects the stable alias within the chosen Vercel project; it does not turn the dedicated staging project into the real production environment.
 

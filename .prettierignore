@@ -8,3 +8,5 @@ supabase/.temp/
 supabase/.branches/
 AGENTS.md
 next-env.d.ts
+coverage/
+zap-reports/

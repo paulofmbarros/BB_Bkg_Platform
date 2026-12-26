@@ -1,0 +1,12 @@
+# OWASP ZAP baseline passive scan rules (tab-separated: <rule-id>\t<WARN|IGNORE|FAIL>\t<description>)
+# The workflow runs zap-baseline.py with -I so WARN findings surface in the step summary and HTML/JSON artifacts without breaking runs.
+# Tune entries here as headers/CSP mature; avoid blanket ignores.
+10035	IGNORE	Strict-Transport-Security Header Not Set (expected on local loopback HTTP target; TLS/HSTS is terminated by Vercel in hosted environments)
+10038	WARN	Content Security Policy (CSP) Header Not Set
+10055	WARN	CSP Scanner
+10020	WARN	Anti-clickjacking Header
+10021	WARN	X-Content-Type-Options Header Missing
+10010	WARN	Cookie No HttpOnly Flag
+10011	WARN	Cookie Without Secure Flag
+10054	WARN	Cookie without SameSite Attribute
+10096	WARN	Timestamp Disclosure
