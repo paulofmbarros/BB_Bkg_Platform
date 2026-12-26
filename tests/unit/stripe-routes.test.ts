@@ -70,6 +70,7 @@ const db = {
 };
 function signed(type: string, object: object, live = false, account?: string) {
   const payload = JSON.stringify({
+    created: Math.floor(Date.now() / 1000),
     id: "evt_fixture",
     object: "event",
     type,
@@ -220,6 +221,11 @@ describe("sandbox webhook delivery", () => {
 describe("deposit initiation", () => {
   const client = sdk.sandboxStripe("sk_test_fixture");
   beforeEach(() => {
+    rows.payment_controls = {
+      paused: false,
+      deposits: true,
+      prepayments: true,
+    };
     rows.connect_accounts = { account_id: "acct_shop" };
     vi.spyOn(client.accounts, "retrieve").mockResolvedValue({
       id: "acct_shop",

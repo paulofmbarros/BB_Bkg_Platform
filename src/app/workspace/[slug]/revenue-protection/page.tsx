@@ -1,3 +1,4 @@
+import { PaymentOperations } from "@/components/payment-operations";
 import { EmptyState } from "@/components/feedback";
 import {
   BellRing,
@@ -212,6 +213,17 @@ export default async function RevenueProtection({
                         <RefundDepositButton
                           slug={slug}
                           full={appointment.deposit_percent === 100}
+                          key={
+                            appointment.payment.id +
+                            "-" +
+                            appointment.payment.refunded_minor
+                          }
+                          balance={
+                            appointment.payment.provider === "stripe"
+                              ? appointment.payment.amount_minor -
+                                appointment.payment.refunded_minor
+                              : undefined
+                          }
                           payment={appointment.payment.id}
                         />
                       </>
@@ -252,6 +264,7 @@ export default async function RevenueProtection({
           ))}
         </section>
       )}
+      <PaymentOperations slug={slug} pt={locale === "pt"} />
     </>
   );
 }

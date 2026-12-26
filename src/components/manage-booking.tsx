@@ -174,6 +174,19 @@ function BookingReceipt({ token, demo }: { token: string; demo: boolean }) {
                     : `Refundable until ${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Lisbon" }).format(new Date(receipt.cancellation_deadline))}.`}
                 </p>
               </div>
+              {receipt.deposit_refunded_minor > 0 &&
+                receipt.deposit_refunded_minor < receipt.deposit_paid_minor && (
+                  <p>
+                    {locale === "pt" ? "Reembolso parcial" : "Partial refund"} ·{" "}
+                    {money(receipt.deposit_refunded_minor, locale)} ·{" "}
+                    {locale === "pt" ? "Saldo" : "Balance"}{" "}
+                    {money(
+                      receipt.deposit_paid_minor -
+                        receipt.deposit_refunded_minor,
+                      locale,
+                    )}
+                  </p>
+                )}
               {receipt.status === "confirmed" &&
                 receipt.deposit_status === "pending" && (
                   <button

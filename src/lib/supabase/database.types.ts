@@ -46,8 +46,22 @@ export type Database = {
           referencedColumns: ["id"]
         }]
       }
+      payment_controls: {
+        Row: {scope:string;paused:boolean;billing:boolean;onboarding:boolean;deposits:boolean;prepayments:boolean;refunds:boolean;reason:string}
+        Insert: {scope:string;reason:string}
+        Update: never
+        Relationships: []
+      }
+      payment_events: {
+        Row: {event_id:string; tenant_id:string; stripe_account:string; kind:string; resource:string; detail:string; occurred_at:string; received_at:string}
+        Insert: {event_id:string; tenant_id:string; stripe_account:string; kind:string; resource:string; detail:string; occurred_at:string}
+        Update: never
+        Relationships: []
+      }
       appointment_deposit_payments: {
         Row: {
+          reviewed_at: string | null
+          review_error: boolean
           amount_minor: number
           appointment_id: string
           created_at: string
@@ -71,6 +85,8 @@ export type Database = {
           id?: string
           paid_at?: string | null
           provider: string
+          reviewed_at?: string | null
+          review_error?: boolean
           stripe_account?: string | null
           provider_payment_intent?: string | null
           provider_reference: string
@@ -88,6 +104,8 @@ export type Database = {
           id?: string
           paid_at?: string | null
           provider?: string
+          reviewed_at?: string | null
+          review_error?: boolean
           stripe_account?: string | null
           provider_payment_intent?: string | null
           provider_reference?: string

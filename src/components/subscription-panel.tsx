@@ -1,3 +1,4 @@
+import { allowed } from "@/modules/connect/controls";
 import Link from "next/link";
 import { createSupportClient } from "@/lib/supabase/server";
 import { requireTenant } from "@/modules/tenancy/context";
@@ -33,6 +34,7 @@ export async function SubscriptionPanel({
   } = await subscription(
     "client" in target ? { id: target.client.id } : target,
   );
+  const active = await allowed(a.tenant_id, "billing");
   const plan = plans.find((p) => p.code === a.plan)!;
   const pending = plans.find((p) => p.code === a.pending);
   const now = new Date().getTime();
@@ -86,19 +88,21 @@ export async function SubscriptionPanel({
           {euro(pending.monthly_minor!)} {pt ? "/ mês" : "/ month"}
         </p>
       )}
-      {"slug" in target && (a.subscription_id || (pending && configured())) && (
-        <form action={openBilling.bind(null, target.slug)}>
-          <button className="button primary">
-            {a.subscription_id
-              ? pt
-                ? "Gerir pagamentos"
-                : "Manage payments"
-              : pt
-                ? "Iniciar subscrição"
-                : "Start subscription"}
-          </button>
-        </form>
-      )}
+      {active &&
+        "slug" in target &&
+        (a.subscription_id || (pending && configured())) && (
+          <form action={openBilling.bind(null, target.slug)}>
+            <button className="button primary">
+              {a.subscription_id
+                ? pt
+                  ? "Gerir pagamentos"
+                  : "Manage payments"
+                : pt
+                  ? "Iniciar subscrição"
+                  : "Start subscription"}
+            </button>
+          </form>
+        )}
       {a.sync_error && (
         <p role="alert">
           {pt ? "Pagamento por verificar" : "Payment needs review"}
@@ -169,7 +173,7 @@ export async function SubscriptionPanel({
               key={a.revision}
               account={a}
               plans={plans}
-              ready={configured() && !target.client.is_demo}
+              ready={active && configured() && !target.client.is_demo}
               active={target.client.active}
               booking={target.client.booking}
               foundation={target.client.foundation}

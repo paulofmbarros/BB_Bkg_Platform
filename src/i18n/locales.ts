@@ -476,6 +476,15 @@ const portuguese: Record<string, string> = {
   "Elevated risk only": "Apenas risco elevado",
   "Every appointment": "Todas as marcações",
   "100% requires full payment": "100% exige o pagamento integral",
+  "Issue refund": "Emitir reembolso",
+  "Refund amount": "Valor a reembolsar",
+  "Online refunds are paused.": "Os reembolsos online estão em pausa.",
+  "Check the amount and refresh the balance.":
+    "Verifique o valor e atualize o saldo.",
+  "Review this payment in Stripe before refunding.":
+    "Verifique o pagamento na Stripe antes de reembolsar.",
+  "Online payment is paused for this shop.":
+    "O pagamento online está em pausa nesta barbearia.",
   "Payment refunded.": "Pagamento reembolsado.",
   "Deposit percentage": "Percentagem do depósito",
   "Refund deadline (hours before)": "Prazo de reembolso (horas antes)",

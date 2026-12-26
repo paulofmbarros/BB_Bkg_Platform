@@ -1,3 +1,4 @@
+import { allowed } from "@/modules/connect/controls";
 import { merchant } from "@/modules/connect/merchant";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -78,9 +79,16 @@ export async function POST(request: NextRequest) {
     return reply({ error: "Online deposit payments are not configured." }, 503);
 
   try {
-    const { stripe, stripeAccount } = await merchant(details.data.tenant_id);
     const full =
       details.data.deposit_required_minor === details.data.price_minor;
+    if (
+      !(await allowed(
+        details.data.tenant_id,
+        full ? "prepayments" : "deposits",
+      ))
+    )
+      return reply({ error: "Online payment is paused for this shop." }, 503);
+    const { stripe, stripeAccount } = await merchant(details.data.tenant_id);
     const support = createSupportClient();
     const appointment = details.data.appointment_id;
     const source = "noma_revenue_protection";

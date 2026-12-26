@@ -1,4 +1,6 @@
 "use server";
+import { allowed } from "@/modules/connect/controls";
+import { inspectIntent } from "@/modules/connect/reconcile";
 import { merchant } from "@/modules/connect/merchant";
 import { createSupportClient } from "@/lib/supabase/server";
 
@@ -107,13 +109,13 @@ export async function refundDeposit(
 ): Promise<ActionResult> {
   void _previous;
   void _form;
-  const { db, tenant } = await requireMemberManager(slug);
+  const { db, tenant, user } = await requireMemberManager(slug);
   const parsed = uuid.safeParse(paymentId);
   if (!parsed.success) return { ok: false, message: "Invalid payment." };
   const payment = await db
     .from("appointment_deposit_payments")
     .select(
-      "id,provider,provider_payment_intent,status,stripe_account,amount_minor,refunded_minor",
+      "id,provider,provider_payment_intent,status,stripe_account,amount_minor,refunded_minor,appointment_id,tenant_id",
     )
     .eq("tenant_id", tenant.id)
     .eq("id", parsed.data)
@@ -130,14 +132,48 @@ export async function refundDeposit(
     )
       return { ok: false, message: "Stripe refunds are not configured." };
     try {
+      if (!(await allowed(tenant.id, "refunds")))
+        return { ok: false, message: "Online refunds are paused." };
       const { stripe, stripeAccount } = await merchant(
         tenant.id,
         payment.data.stripe_account,
       );
       const intent = payment.data.provider_payment_intent;
       const remaining = payment.data.amount_minor - payment.data.refunded_minor;
+      const requested = String(_form?.get("refund") ?? "");
+      const amount = /^[0-9]{1,8}([.,][0-9]{1,2})?$/.test(requested)
+        ? Math.round(Number(requested.replace(",", ".")) * 100)
+        : 0;
+      if (
+        amount <= 0 ||
+        amount > remaining ||
+        String(_form?.get("balance")) !== String(remaining)
+      )
+        return {
+          ok: false,
+          message: "Check the amount and refresh the balance.",
+        };
+      const state = await inspectIntent(
+        stripe,
+        stripeAccount,
+        intent,
+        payment.data,
+      );
+      if (
+        state.disputed ||
+        state.pending ||
+        state.refunded !== payment.data.refunded_minor
+      )
+        return {
+          ok: false,
+          message: "Review this payment in Stripe before refunding.",
+        };
       const refund = await stripe.refunds.create(
-        { payment_intent: intent, amount: remaining },
+        {
+          payment_intent: intent,
+          amount,
+          metadata: { actor_id: user.id, payment_id: payment.data.id },
+        },
         {
           stripeAccount,
           idempotencyKey: `noma-refund-${payment.data.id}-${remaining}`,
@@ -145,7 +181,7 @@ export async function refundDeposit(
       );
       if (
         refund.currency !== "eur" ||
-        refund.amount !== remaining ||
+        refund.amount !== amount ||
         refund.payment_intent !== intent ||
         refund.status !== "succeeded"
       )
@@ -158,7 +194,7 @@ export async function refundDeposit(
         {
           p_payment_intent: intent,
           p_refund: refund.id,
-          p_amount: payment.data.amount_minor,
+          p_amount: payment.data.refunded_minor + amount,
         },
       );
       refresh(slug);
