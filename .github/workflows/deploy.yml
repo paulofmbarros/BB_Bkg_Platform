@@ -28,6 +28,7 @@ jobs:
     name: Validate
     needs: release
     uses: ./.github/workflows/checks.yml
+    secrets: inherit
   deploy:
     name: Deploy ${{ needs.release.outputs.environment }}
     needs: [release, checks]
