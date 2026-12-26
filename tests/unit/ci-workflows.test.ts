@@ -75,6 +75,14 @@ describe("SonarQube Cloud pipeline", () => {
     );
     expect(exclusions).toContain("src/lib/supabase/database.types.ts");
     expect(exclusions).toContain("**/*.css");
+
+    const coverageExclusions = lines.find((line) =>
+      line.startsWith("sonar.coverage.exclusions="),
+    );
+    expect(coverageExclusions).toContain("src/components/**");
+    expect(coverageExclusions).toContain("src/app/**/page.tsx");
+    expect(coverageExclusions).toContain("src/modules/**/actions.ts");
+    expect(coverageExclusions).toContain("src/modules/**/queries.ts");
   });
 
   it("runs Vitest coverage and enforces SonarQube analysis in checks.yml", () => {
