@@ -193,6 +193,189 @@ describe("sandbox webhook delivery", () => {
       (await deposit(signed("checkout.session.completed", session))).status,
     ).toBe(503);
   });
+  it("rejects connected relay outside staging and acknowledges unrelated sessions", async () => {
+    vi.stubEnv("APP_ORIGIN", "https://example.org");
+    expect(
+      (
+        await deposit(
+          signed("checkout.session.completed", session, false, "acct_shop"),
+        )
+      ).status,
+    ).toBe(400);
+
+    vi.stubEnv("APP_ORIGIN", "https://barbershop-os-staging.vercel.app");
+    expect(
+      (
+        await deposit(
+          signed("checkout.session.completed", {
+            ...session,
+            mode: "subscription",
+          }),
+        )
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await deposit(
+          signed("checkout.session.async_payment_succeeded", {
+            ...session,
+            payment_status: "unpaid",
+          }),
+        )
+      ).status,
+    ).toBe(503);
+    expect(
+      (await deposit(signed("checkout.session.expired", session))).status,
+    ).toBe(204);
+    expect(rpc).toHaveBeenCalledWith("finalize_stripe_deposit", {
+      p_session: session.id,
+      p_payment_intent: null,
+      p_paid: false,
+    });
+  });
+  it("handles platform and connected charge.refunded deliveries and retries on unsettled refunds or errors", async () => {
+    const baseCharge = {
+      id: "ch_1",
+      payment_intent: "pi_fixture",
+      currency: "eur",
+      amount: 1000,
+      amount_refunded: 500,
+      metadata: { ...metadata, tenant_id: appointment },
+      refunds: { data: [{ id: "re_platform" }] },
+    };
+
+    // Unrelated charge ignored
+    expect(
+      (
+        await deposit(
+          signed("charge.refunded", { ...baseCharge, metadata: {} }),
+        )
+      ).status,
+    ).toBe(204);
+
+    // Missing payment retries
+    rows.appointment_deposit_payments = null;
+    expect((await deposit(signed("charge.refunded", baseCharge))).status).toBe(
+      503,
+    );
+
+    // Platform refund succeeds
+    rows.appointment_deposit_payments = {
+      id: "pay_1",
+      stripe_account: null,
+      tenant_id: appointment,
+      appointment_id: appointment,
+      amount_minor: 1000,
+    };
+    expect((await deposit(signed("charge.refunded", baseCharge))).status).toBe(
+      204,
+    );
+    expect(rpc).toHaveBeenCalledWith("finalize_stripe_refund", {
+      p_payment_intent: "pi_fixture",
+      p_refund: "re_platform",
+      p_amount: 500,
+    });
+
+    // Connected account mismatch is acknowledged without refunding
+    rows.appointment_deposit_payments = {
+      id: "pay_1",
+      stripe_account: "acct_shop",
+      tenant_id: appointment,
+      appointment_id: appointment,
+      amount_minor: 1000,
+    };
+    expect(
+      (
+        await deposit(
+          signed("charge.refunded", baseCharge, false, "acct_other"),
+        )
+      ).status,
+    ).toBe(204);
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    // Connected refund inspects Stripe intent and retries when pending, succeeds when settled
+    const client = sdk.sandboxStripe("sk_test_fixture");
+    vi.spyOn(sdk, "sandboxStripe").mockReturnValue(client);
+    vi.spyOn(client.paymentIntents, "retrieve").mockResolvedValue({
+      status: "succeeded",
+      livemode: false,
+      amount_received: 1000,
+      currency: "eur",
+      metadata: { ...metadata, tenant_id: appointment },
+      latest_charge: {
+        captured: true,
+        paid: true,
+        amount_captured: 1000,
+        amount_refunded: 500,
+        payment_intent: "pi_fixture",
+        disputed: false,
+      },
+    } as unknown as Stripe.Response<Stripe.PaymentIntent>);
+    const listSpy = vi
+      .spyOn(client.refunds, "list")
+      .mockReturnValueOnce([
+        {
+          id: "re_pending",
+          currency: "eur",
+          payment_intent: "pi_fixture",
+          amount: 500,
+          status: "pending",
+        },
+      ] as unknown as Stripe.ApiListPromise<Stripe.Refund>)
+      .mockReturnValueOnce([
+        {
+          id: "re_settled",
+          currency: "eur",
+          payment_intent: "pi_fixture",
+          amount: 500,
+          status: "succeeded",
+        },
+      ] as unknown as Stripe.ApiListPromise<Stripe.Refund>);
+
+    expect(
+      (await deposit(signed("charge.refunded", baseCharge, false, "acct_shop")))
+        .status,
+    ).toBe(503);
+    expect(
+      (await deposit(signed("charge.refunded", baseCharge, false, "acct_shop")))
+        .status,
+    ).toBe(204);
+    expect(listSpy).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenLastCalledWith("finalize_stripe_refund", {
+      p_payment_intent: "pi_fixture",
+      p_refund: "re_settled",
+      p_amount: 500,
+    });
+
+    // Connected default event invokes notice and catches unexpected errors with 503
+    rows.connect_accounts = { tenant_id: appointment };
+    expect(
+      (
+        await deposit(
+          signed(
+            "payout.paid",
+            { id: "po_1", status: "paid", failure_code: null },
+            false,
+            "acct_shop",
+          ),
+        )
+      ).status,
+    ).toBe(204);
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    rows.appointment_deposit_payments = {
+      id: "pay_1",
+      stripe_account: null,
+      tenant_id: appointment,
+      appointment_id: appointment,
+      amount_minor: 1000,
+    };
+    rpc.mockRejectedValueOnce(new Error("db down"));
+    expect((await deposit(signed("charge.refunded", baseCharge))).status).toBe(
+      503,
+    );
+    expect(warn).toHaveBeenCalledOnce();
+  });
   it("rechecks the event after a competing lease processes it", async () => {
     vi.mocked(sync).mockImplementationOnce(async () => {
       rows.billing_events = { processed_at: "done" };
