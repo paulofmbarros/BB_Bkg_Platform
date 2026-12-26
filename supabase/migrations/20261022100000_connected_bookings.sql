@@ -10,7 +10,7 @@ create unique index payment_stripe_intent on public.appointment_deposit_payments
 
 drop function public.register_stripe_deposit_checkout(text,text,text);
 drop function private.register_stripe_deposit_checkout(text,text,text);
-create function public.register_stripe_deposit_checkout(
+create function private.register_stripe_deposit_checkout(
  p_host text,p_token text,p_session text,p_account text,p_amount integer
 ) returns uuid language plpgsql security definer set search_path='' as $$
 declare details jsonb; aid uuid; tid uuid; payment_id uuid;
@@ -40,6 +40,13 @@ begin
   if payment_id is null then raise exception 'Checkout mismatch'; end if;
   return payment_id;
 end $$;
+create function public.register_stripe_deposit_checkout(
+ p_host text,p_token text,p_session text,p_account text,p_amount integer
+) returns uuid language sql set search_path='' as $$
+ select private.register_stripe_deposit_checkout(p_host,p_token,p_session,p_account,p_amount);
+$$;
+revoke all on function private.register_stripe_deposit_checkout(text,text,text,text,integer) from public,anon,authenticated;
+grant execute on function private.register_stripe_deposit_checkout(text,text,text,text,integer) to service_role;
 revoke all on function public.register_stripe_deposit_checkout(text,text,text,text,integer) from public,anon,authenticated;
 grant execute on function public.register_stripe_deposit_checkout(text,text,text,text,integer) to service_role;
 
